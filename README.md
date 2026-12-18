@@ -1,5 +1,8 @@
 # Checkmk Zimbra Licences Plugin
 
+[![CI](https://github.com/oposs/cmk-oposs_zimbra_licences/actions/workflows/ci.yml/badge.svg)](https://github.com/oposs/cmk-oposs_zimbra_licences/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/oposs/cmk-oposs_zimbra_licences)](https://github.com/oposs/cmk-oposs_zimbra_licences/releases/latest)
+
 Counts Zimbra licences per domain, per licence class (BE, PE, SE), per COS
 and in total. An agent plugin on the Zimbra host reads the newest account
 report of ZURT (Zimbra Usage Reporting Tool) and passes the rows to Checkmk
