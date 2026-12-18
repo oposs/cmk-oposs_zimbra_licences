@@ -8,7 +8,8 @@ description:
  {oposs_zimbra_licences} reads the newest ZURT account report (CSV) and sends
  its rows without the e-mail addresses.
 
- The service shows the accounts per licence class (BE, PE, SE), the total
+ The service shows the accounts per licence class (BE Business Email Edition,
+ PE Professional Edition, SE Standard Edition), the total
  and the time of the CSV, for example "BE 12, PE 3, SE 0, total 15 (data
  from 2026-12-17 23:30)". The details list the same counts for each domain,
  the ZURT version and the name of the CSV file. One graph stacks the classes

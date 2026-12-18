@@ -109,3 +109,12 @@ def test_loads_without_a_domain_list(monkeypatch, tmp_path):
 def test_perfometer_on_total():
     perf = graphing_module.perfometer_oposs_zimbra_licences_total_perfometer
     assert list(perf.segments) == [PREFIX + "total"]
+
+
+def test_classes_are_spelled_out_in_every_legend(checked):
+    _names, module = checked
+    titles = {m.name: m.title.localize(lambda s: s)
+              for m in defined(module, "metric_", metrics.Metric).values()}
+    for base in (PREFIX, PREFIX + "domain_a.example_"):
+        assert [titles[base + c] for c in ("be", "pe", "se")] == [
+            "Business Email Edition", "Professional Edition", "Standard Edition"]

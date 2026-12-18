@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The graphs and the rule spell out the licence classes: Business Email Edition, Professional Edition and Standard Edition. The metric history is kept.
+
 ### Fixed
 
 ## 0.3.0 - 2026-12-18

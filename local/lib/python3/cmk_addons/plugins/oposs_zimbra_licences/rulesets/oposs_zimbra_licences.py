@@ -56,10 +56,10 @@ def _count_levels(label: str) -> DictElement[Any]:
 def _count_elements() -> dict[str, DictElement[Any]]:
     return {
         "data_age": _data_age(),
-        "levels_be": _count_levels("BE"),
-        "levels_pe": _count_levels("PE"),
-        "levels_se": _count_levels("SE"),
-        "levels_total": _count_levels("total"),
+        "levels_be": _count_levels("Business Email Edition (BE)"),
+        "levels_pe": _count_levels("Professional Edition (PE)"),
+        "levels_se": _count_levels("Standard Edition (SE)"),
+        "levels_total": _count_levels("all"),
     }
 
 
