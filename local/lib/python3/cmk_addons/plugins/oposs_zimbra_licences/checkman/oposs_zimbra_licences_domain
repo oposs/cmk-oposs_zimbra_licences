@@ -29,7 +29,7 @@ description:
  than the CRIT level the service writes no count metrics, so old numbers do
  not enter the history as current ones.
 
- The service is CRIT with the message of the summary service when ZURT
+ The service is CRIT with the message of the service "Zimbra Licenses" when ZURT
  export is switched off or the agent reports an error. It is CRIT with
  "domain not found in ZURT data" when the data is valid but holds no account
  of the domain, for example after a customer left. Remove the service by

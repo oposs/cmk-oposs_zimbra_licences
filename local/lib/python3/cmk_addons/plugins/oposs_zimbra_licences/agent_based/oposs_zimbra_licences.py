@@ -24,7 +24,6 @@ from cmk_addons.plugins.oposs_zimbra_licences.lib.zimbra_checks import (
 from cmk_addons.plugins.oposs_zimbra_licences.lib.zimbra_licences import (
     FEATURE_SHORT_NAMES,
     class_counts,
-    coses,
     domains,
     parse_section,
 )
@@ -52,7 +51,7 @@ def check_oposs_zimbra_licences_summary(params, section) -> CheckResult:
     yield from check_counts(counts, params, with_metrics, section.file_mtime)
     yield from source_results
 
-    yield from check_other_classes(counts, section.accounts, warn=True)
+    yield from check_other_classes(counts, section.accounts)
     yield Result(
         state=State.OK,
         notice=f"ZURT version {section.zurt_version}, file {section.file}",
@@ -72,7 +71,7 @@ def check_oposs_zimbra_licences_summary(params, section) -> CheckResult:
 
 check_plugin_oposs_zimbra_licences_summary = CheckPlugin(
     name="oposs_zimbra_licences_summary",
-    service_name="Zimbra Licences Summary",
+    service_name="Zimbra Licenses",
     sections=["oposs_zimbra_licences"],
     discovery_function=discover_oposs_zimbra_licences_summary,
     check_function=check_oposs_zimbra_licences_summary,
@@ -92,9 +91,6 @@ DISCOVERY_DEFAULTS = {
     "domains": True,
     "domain_include": [],
     "domain_exclude": [],
-    "cos": True,
-    "cos_include": [],
-    "cos_exclude": [],
 }
 
 
@@ -127,10 +123,6 @@ def discover_oposs_zimbra_licences_domain(params, section) -> DiscoveryResult:
     )
 
 
-def discover_oposs_zimbra_licences_cos(params, section) -> DiscoveryResult:
-    yield from _discover(section, coses, "cos", "cos_include", "cos_exclude", params)
-
-
 def check_oposs_zimbra_licences_domain(item, params, section) -> CheckResult:
     source_results, with_metrics = check_source(
         section, params.get("data_age", DATA_AGE_DEFAULT)
@@ -145,27 +137,10 @@ def check_oposs_zimbra_licences_domain(item, params, section) -> CheckResult:
     counts = class_counts(accounts)
     yield from check_counts(counts, params, with_metrics, section.file_mtime)
     yield from source_results
-    yield from check_other_classes(counts, accounts, warn=True)
+    yield from check_other_classes(counts, accounts)
     yield from check_features(
         section, accounts, params.get("features", []), with_metrics
     )
-
-
-def check_oposs_zimbra_licences_cos(item, params, section) -> CheckResult:
-    source_results, with_metrics = check_source(
-        section, params.get("data_age", DATA_AGE_DEFAULT)
-    )
-    if source_blocked(section):
-        yield from source_results
-        return
-    accounts = [a for a in section.accounts if a.cos == item]
-    if not accounts:
-        yield Result(state=State.CRIT, summary="COS not found in ZURT data")
-        return
-    counts = class_counts(accounts)
-    yield from check_counts(counts, params, with_metrics, section.file_mtime)
-    yield from source_results
-    yield from check_other_classes(counts, accounts, warn=False)
 
 
 check_plugin_oposs_zimbra_licences_domain = CheckPlugin(
@@ -184,23 +159,5 @@ check_plugin_oposs_zimbra_licences_domain = CheckPlugin(
         "levels_se": NO_LEVELS,
         "levels_total": NO_LEVELS,
         "features": [],
-    },
-)
-
-check_plugin_oposs_zimbra_licences_cos = CheckPlugin(
-    name="oposs_zimbra_licences_cos",
-    service_name="Zimbra COS %s",
-    sections=["oposs_zimbra_licences"],
-    discovery_function=discover_oposs_zimbra_licences_cos,
-    discovery_ruleset_name="oposs_zimbra_licences_discovery",
-    discovery_default_parameters=DISCOVERY_DEFAULTS,
-    check_function=check_oposs_zimbra_licences_cos,
-    check_ruleset_name="oposs_zimbra_licences_cos",
-    check_default_parameters={
-        "data_age": DATA_AGE_DEFAULT,
-        "levels_be": NO_LEVELS,
-        "levels_pe": NO_LEVELS,
-        "levels_se": NO_LEVELS,
-        "levels_total": NO_LEVELS,
     },
 )

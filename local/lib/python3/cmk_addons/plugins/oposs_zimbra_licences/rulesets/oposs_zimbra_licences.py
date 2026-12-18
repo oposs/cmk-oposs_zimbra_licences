@@ -98,7 +98,7 @@ def _summary_form() -> Dictionary:
 
 
 def _domain_form() -> Dictionary:
-    # Per-domain features default to none; the summary service counts them all.
+    # Per-domain features default to none; the service for the whole installation counts them all.
     features = _features()
     form = features.parameter_form
     domain_features = DictElement(
@@ -111,10 +111,6 @@ def _domain_form() -> Dictionary:
         required=False,
     )
     return Dictionary(elements={**_count_elements(), "features": domain_features})
-
-
-def _cos_form() -> Dictionary:
-    return Dictionary(elements=_count_elements())
 
 
 def _pattern_list(title: str, help_text: str) -> DictElement[Any]:
@@ -150,24 +146,9 @@ def _discovery_form() -> Dictionary:
                 "Domains matching one of these patterns are not discovered, "
                 "even if they match an include pattern.",
             ),
-            "cos": DictElement(
-                parameter_form=BooleanChoice(
-                    title=Title("Discover a service per COS"),
-                    prefill=DefaultValue(True),
-                ),
-                required=False,
-            ),
-            "cos_include": _pattern_list(
-                "COS to include",
-                "Only classes of service matching one of these patterns are "
-                "discovered. Empty: all COS.",
-            ),
-            "cos_exclude": _pattern_list(
-                "COS to exclude",
-                "Classes of service matching one of these patterns are not "
-                "discovered, even if they match an include pattern.",
-            ),
-        }
+        },
+        # Rules saved by 0.1.0 may still hold the fields of the COS services.
+        ignored_elements=("cos", "cos_include", "cos_exclude"),
     )
 
 
@@ -180,7 +161,7 @@ rule_spec_oposs_zimbra_licences_discovery = DiscoveryParameters(
 
 rule_spec_oposs_zimbra_licences_summary = CheckParameters(
     name="oposs_zimbra_licences_summary",
-    title=Title("Zimbra Licences Summary"),
+    title=Title("Zimbra Licenses"),
     topic=Topic.APPLICATIONS,
     condition=HostCondition(),
     parameter_form=_summary_form,
@@ -192,12 +173,4 @@ rule_spec_oposs_zimbra_licences_domain = CheckParameters(
     topic=Topic.APPLICATIONS,
     condition=HostAndItemCondition(item_title=Title("Domain")),
     parameter_form=_domain_form,
-)
-
-rule_spec_oposs_zimbra_licences_cos = CheckParameters(
-    name="oposs_zimbra_licences_cos",
-    title=Title("Zimbra Licences per COS"),
-    topic=Topic.APPLICATIONS,
-    condition=HostAndItemCondition(item_title=Title("COS")),
-    parameter_form=_cos_form,
 )

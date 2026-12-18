@@ -4,7 +4,6 @@ from cmk_addons.plugins.oposs_zimbra_licences.lib.zimbra_licences import (
     FEATURE_SHORT_NAMES,
     Account,
     class_counts,
-    coses,
     domains,
     feature_counts,
     feature_short_name,
@@ -65,8 +64,7 @@ def test_feature_short_name_known_and_unknown():
     assert len(FEATURE_SHORT_NAMES) == 18
 
 
-def test_domains_and_coses_sorted_distinct():
+def test_domains_sorted_distinct():
     s = parse_section(payload(rows=[["b.example", "BE", "z", ""], ["a.example", "PE", "y", ""],
                                     ["b.example", "SE", "z", ""]]))
     assert domains(s) == ["a.example", "b.example"]
-    assert coses(s) == ["y", "z"]

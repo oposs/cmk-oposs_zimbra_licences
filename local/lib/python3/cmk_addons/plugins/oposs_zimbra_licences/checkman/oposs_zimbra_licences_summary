@@ -1,4 +1,4 @@
-title: Zimbra Licences: Summary
+title: Zimbra Licences: Total
 agents: linux
 catalog: app/zimbra
 license: GPL
@@ -16,7 +16,7 @@ description:
  these accounts cannot be billed. The details also show the ZURT version, the
  name of the CSV file and the number of accounts that have each selected
  feature enabled. Feature columns that ZURT adds later are not counted until
- the plugin knows them. The rule "Zimbra Licences Summary" selects the features
+ the plugin knows them. The rule "Zimbra Licenses" selects the features
  (default: all) and sets upper levels per class and for the total.
 
  The service is WARN when the CSV is older than 26 hours and CRIT when it is

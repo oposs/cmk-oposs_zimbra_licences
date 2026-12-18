@@ -96,7 +96,7 @@ def check_counts(
 
 
 def check_other_classes(
-    counts: Mapping[str, int], accounts: Iterable[Account], warn: bool
+    counts: Mapping[str, int], accounts: Iterable[Account]
 ) -> CheckResult:
     """Name the classes outside BE/PE/SE; WARN, as such accounts cannot be billed."""
     other = counts.get("other", 0)
@@ -104,11 +104,10 @@ def check_other_classes(
         return
     names = ", ".join(other_classes(accounts))
     yield Result(state=State.OK, notice=f"Other classes: {names}")
-    if warn:
-        yield Result(
-            state=State.WARN,
-            summary=f"{other} accounts without a known licence class: {names}",
-        )
+    yield Result(
+        state=State.WARN,
+        summary=f"{other} accounts without a known licence class: {names}",
+    )
 
 
 def check_features(
