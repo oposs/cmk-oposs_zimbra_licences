@@ -1,12 +1,9 @@
 import json
 
 from cmk_addons.plugins.oposs_zimbra_licences.lib.zimbra_licences import (
-    FEATURE_SHORT_NAMES,
     Account,
     class_counts,
     domains,
-    feature_counts,
-    feature_short_name,
     other_classes,
     parse_section,
 )
@@ -50,18 +47,6 @@ def test_parse_section_rejects_garbage_and_other_format():
     assert parse_section([["not json"]]) is None
     assert parse_section([["[1, 2]"]]) is None
     assert parse_section(payload(format=2)) is None
-
-
-def test_feature_counts_ignores_zero_and_question_mark():
-    s = parse_section(payload(features=["zimbraFeatureEwsEnabled", "zimbraFeatureVoiceEnabled"]))
-    acc = [A("d", "BE", flags="1?"), A("d", "PE", flags="10"), A("d", "SE", flags="0?")]
-    assert feature_counts(s, acc) == {"ews": 2, "voice": 0}
-
-
-def test_feature_short_name_known_and_unknown():
-    assert feature_short_name("zimbraFeatureEwsEnabled") == "ews"
-    assert feature_short_name("zimbraFeatureNewThingEnabled") == "new_thing"
-    assert len(FEATURE_SHORT_NAMES) == 18
 
 
 def test_domains_sorted_distinct():

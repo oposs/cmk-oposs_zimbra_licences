@@ -6,34 +6,11 @@ Pure library: no Checkmk imports, so the check plugins and the tests can share i
 from __future__ import annotations
 
 import json
-import re
 from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass
 
 CLASSES = ("be", "pe", "se")
-
-# The 18 ZURT feature columns, in the order the agent reports them.
-FEATURE_SHORT_NAMES = {
-    "zimbraFeatureMAPIConnectorEnabled": "mapi",
-    "zimbraFeatureMobileSyncEnabled": "mobile_sync",
-    "zimbraArchiveEnabled": "archive",
-    "zimbraFeatureConversationsEnabled": "conversations",
-    "zimbraFeatureTaggingEnabled": "tagging",
-    "zimbraFeatureAdvancedSearchEnabled": "advanced_search",
-    "zimbraAttachmentsIndexingEnabled": "attachments_indexing",
-    "zimbraFeatureViewInHtmlEnabled": "view_in_html",
-    "zimbraFeatureGroupCalendarEnabled": "group_calendar",
-    "zimbraFreebusyExchangeURL": "freebusy_exchange",
-    "zimbraFeatureSharingEnabled": "sharing",
-    "zimbraFeatureTasksEnabled": "tasks",
-    "zimbraFeatureBriefcasesEnabled": "briefcases",
-    "zimbraFeatureSMIMEEnabled": "smime",
-    "zimbraFeatureVoiceEnabled": "voice",
-    "zimbraFeatureManageZimlets": "manage_zimlets",
-    "zimbraFeatureCalendarEnabled": "calendar",
-    "zimbraFeatureEwsEnabled": "ews",
-}
 
 EMPTY_CLASS = "(empty)"
 
@@ -118,29 +95,6 @@ def other_classes(accounts: Iterable[Account]) -> list[str]:
     return sorted(
         {a.licence_class or EMPTY_CLASS for a in accounts if _class_key(a) == "other"}
     )
-
-
-def feature_short_name(column: str) -> str:
-    known = FEATURE_SHORT_NAMES.get(column)
-    if known is not None:
-        return known
-    name = column
-    name = name.removeprefix("zimbra")
-    name = name.removeprefix("Feature")
-    name = name.removesuffix("Enabled")
-    name = re.sub(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])", "_", name)
-    return name.lower()
-
-
-def feature_counts(section: Section, accounts: Iterable[Account]) -> dict[str, int]:
-    """Short feature name -> number of accounts whose flag for it is '1'."""
-    accounts = list(accounts)
-    return {
-        feature_short_name(column): sum(
-            1 for a in accounts if index < len(a.flags) and a.flags[index] == "1"
-        )
-        for index, column in enumerate(section.features)
-    }
 
 
 def domains(section: Section) -> list[str]:

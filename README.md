@@ -11,16 +11,15 @@ only the Python 3 standard library.
 
 ## Features
 
-- `Zimbra Licenses`: totals per class with a stacked graph, feature counts,
-  ZURT version, CSV file name, data age.
-- `Zimbra Licences <domain>`: accounts per class and total for each domain,
-  with a stacked graph. Optional feature counts.
+- One service, `Zimbra Licenses`: accounts per class and total, counts per
+  domain in the details, ZURT version, CSV file name, data age.
+- A graph of the whole installation and one graph per domain, each stacked by
+  licence class.
 - WARN at 26 hours and CRIT at 48 hours of data age, CRIT when ZURT's CSV
-  export is switched off, CRIT for a domain that left the data.
+  export is switched off.
 - No count metrics while the data is older than the CRIT level, so the
   graphs show a gap instead of old numbers.
-- Rules for discovery (which domains get a service), for levels and
-  for the features to count.
+- Rule for the levels.
 - Agent bakery rule that deploys the plugin.
 
 ## Requirements
@@ -69,7 +68,7 @@ systemctl restart zurt
 ```
 
 ZURT upgrades itself weekly (`/etc/cron.d/zurt`) and the upgrade can reset
-the file to `false`. Every service then goes CRIT with
+the file to `false`. The service then goes CRIT with
 `ZURT CSV export is switched off (account.level.data=false in zurt.properties)`.
 
 ## Configuration
@@ -101,10 +100,8 @@ The script is in the MKP under `agents/plugins/oposs_zimbra_licences`.
 ### Cutover from the old local check
 
 The Perl local check `zimbralicreport`
-(`/usr/lib/check_mk_agent/local/3600/zimbralicreport`) produces the service
-names `Zimbra Licences <domain>`, which collide with the services of this
-plugin. Remove it before the new services are
-discovered:
+(`/usr/lib/check_mk_agent/local/3600/zimbralicreport`) counts the same
+accounts in services of its own. Remove it:
 
 ```sh
 rm /usr/lib/check_mk_agent/local/3600/zimbralicreport
@@ -113,52 +110,53 @@ rm /usr/lib/check_mk_agent/local/3600/zimbralicreport
 Then run a service discovery on the host. The metric history of the old
 check is not carried over.
 
-### Upgrade from 0.1.0
+### Upgrade from 0.1.0 or 0.2.0
 
-Version 0.1.0 also had a service per COS and named the total
-`Zimbra Licences Summary`. Delete the rules under
-**Zimbra Licences per COS** before the upgrade. After it, run a service
-discovery on the host: it removes the `Zimbra COS <cos>` services and
-replaces `Zimbra Licences Summary` by `Zimbra Licenses`, which starts a new
-metric history.
+Earlier versions had a service per domain, and 0.1.0 also one per COS. Before
+the upgrade, delete the rules under **Zimbra Licences per domain**,
+**Zimbra Licences per COS** and **Zimbra Licences discovery**. After it, run a
+service discovery on the host, which removes these services. Their metric
+history is not carried over.
 
-### Service discovery
+### Graphs per domain
 
-The service `Zimbra Licenses` is discovered when the agent sends its section. The rule
-**Zimbra Licences discovery** (**Setup > Services > Discovery rules**)
-turns the domain services on or off and limits them with
-regular expressions to include and to exclude.
+Checkmk learns the names of graphs when its web interface starts. The check
+keeps the domains it has seen in
+`~/var/check_mk/oposs_zimbra_licences/domains.json`, and the graphs are built
+from that file. Restart the web interface as the site user once the service has
+been checked for the first time, and after a new domain appears:
 
-Accounts of a class other than BE, PE and SE show as `other N` and put the
-domain service and `Zimbra Licenses` on WARN, because they cannot be billed. Rows of
-the CSV that the agent could not read put every service on WARN. Feature
-columns that ZURT adds later are not counted until the plugin knows them.
+```sh
+omd restart apache
+```
 
-### Check rules
+Until then Checkmk shows a separate graph for each metric of the domain.
 
-Under **Setup > Services > Service monitoring rules**:
+In a distributed setup the file is written on the site that monitors the host.
+Copy it to the same path on the central site and restart the web interface
+there.
 
-- **Zimbra Licenses**: data age levels (default WARN 26 hours, CRIT
-  48 hours), upper levels per class and total, features to count (default:
-  all).
-- **Zimbra Licences per domain**: the same, features default to none.
+### Check rule
+
+**Setup > Services > Service monitoring rules > Zimbra Licenses** sets the data
+age levels (default WARN 26 hours, CRIT 48 hours) and upper levels per class and
+total for the whole installation.
 
 ## Service output
 
-The services show `BE 12, PE 3, SE 0, total 15 (data from
-2026-12-17 23:30)`. The time is the modification time of the CSV in the
-local time of the site.
+The service shows `BE 12, PE 3, SE 0, total 15 (data from 2026-12-17 23:30)`.
+The time is the modification time of the CSV in the local time of the site. The
+details have one line per domain, for example
+`example.com: BE 2, PE 1, SE 0, total 3`.
 
-Billing reads the current value of the domain service on the cutoff date.
-The metrics (`oposs_zimbra_licences_be`, `_pe`, `_se`, `_other`, `_total`,
-`_data_age` and `_feature_<name>`) serve trends. The graph
-**Zimbra accounts per licence class** stacks BE, PE, SE and other.
+Billing reads these lines on the cutoff date. The metrics
+(`oposs_zimbra_licences_be`, `_pe`, `_se`, `_other`, `_total`, `_data_age` and
+`_domain_<domain>_<class>`) serve trends.
 
-A domain that no longer appears in the data goes CRIT with
-`domain not found in ZURT data`. Remove the service by hand. When the agent reports an error or the export is switched
-off, every service shows that message instead.
+Accounts of a class other than BE, PE and SE show as `other N` and put the
+service on WARN, because they cannot be billed. Rows of the CSV that the agent
+could not read also put it on WARN. When the agent reports an error or the
+export is switched off, the service shows that message instead of the counts.
 
-Keep the automatic removal of vanished services in periodic service
-discovery switched off for the Zimbra host. A ZURT error at discovery time
-would otherwise remove every domain service. Vanished domains are reported
-CRIT instead.
+A domain that no longer appears in the data drops out of the details, and its
+graph disappears. There is no alarm for it.

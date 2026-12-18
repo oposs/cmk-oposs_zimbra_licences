@@ -7,14 +7,12 @@ from cmk_addons.plugins.oposs_zimbra_licences.agent_based import (
     oposs_zimbra_licences as agent_based,
 )
 from cmk_addons.plugins.oposs_zimbra_licences.agent_based.oposs_zimbra_licences import (
-    check_plugin_oposs_zimbra_licences_domain as dom_plugin,
-)
-from cmk_addons.plugins.oposs_zimbra_licences.agent_based.oposs_zimbra_licences import (
     check_plugin_oposs_zimbra_licences_summary as plugin,
 )
 from cmk_addons.plugins.oposs_zimbra_licences.agent_based.oposs_zimbra_licences import (
     discover_oposs_zimbra_licences_summary,
 )
+from cmk_addons.plugins.oposs_zimbra_licences.lib.domain_metrics import load_domains
 from cmk_addons.plugins.oposs_zimbra_licences.lib.zimbra_licences import parse_section
 
 MTIME = 1797550200  # 2026-12-17 23:30 UTC
@@ -24,6 +22,7 @@ DEFAULTS = plugin.check_default_parameters
 
 @pytest.fixture(autouse=True)
 def utc(monkeypatch):
+    monkeypatch.delenv("OMD_ROOT", raising=False)
     monkeypatch.setenv("TZ", "UTC")
     time.tzset()
     yield
@@ -148,18 +147,52 @@ def test_summary_levels_on_total():
     assert results(items)[0].state == State.OK
 
 
-def test_summary_features_selected_only():
-    items = run(section(), features=["ews"])
-    names = [n for n in metrics(items) if "feature_" in n]
-    assert names == ["oposs_zimbra_licences_feature_ews"]
-    assert metrics(items)["oposs_zimbra_licences_feature_ews"] == 2
-    assert not [n for n in metrics(run(section(), features=[])) if "feature_" in n]
+def test_one_service_only():
+    plugins = [v for n, v in vars(agent_based).items() if n.startswith("check_plugin_")]
+    assert [p.service_name for p in plugins] == ["Zimbra Licenses"]
 
 
-def test_service_names():
-    assert plugin.service_name == "Zimbra Licenses"
-    assert dom_plugin.service_name == "Zimbra Licences %s"
+D = "oposs_zimbra_licences_domain_"
 
 
-def test_no_cos_service():
-    assert not [name for name in vars(agent_based) if name.endswith("_cos")]
+def test_domain_counts_in_details_and_metrics():
+    items = run(section())
+    details = [r.details for r in results(items)]
+    assert "a.example: BE 2, PE 0, SE 0, total 2" in details
+    assert "b.example: BE 0, PE 1, SE 0, total 1" in details
+    got = {n: v for n, v in metrics(items).items() if n.startswith(D)}
+    assert got == {
+        D + "a.example_be": 2, D + "a.example_pe": 0, D + "a.example_se": 0,
+        D + "b.example_be": 0, D + "b.example_pe": 1, D + "b.example_se": 0,
+    }
+
+
+def test_domain_other_class_has_metric_and_text():
+    items = run(section(rows=[["a.example", "BE", "c", "0"], ["a.example", "XE", "c", "0"]]))
+    assert "a.example: BE 1, PE 0, SE 0, other 1, total 2" in [r.details for r in results(items)]
+    assert metrics(items)[D + "a.example_other"] == 1
+
+
+def test_no_feature_metrics():
+    assert not [n for n in metrics(run(section())) if "feature" in n]
+
+
+def test_stale_data_keeps_domain_text_without_metrics():
+    items = run(section(age=50 * HOUR))
+    assert any(r.details.startswith("a.example: ") for r in results(items))
+    assert not [n for n in metrics(items) if n.startswith(D)]
+
+
+def test_check_remembers_the_domains(monkeypatch, tmp_path):
+    monkeypatch.setenv("OMD_ROOT", str(tmp_path))
+    run(section())
+    assert load_domains() == ["a.example", "b.example"]
+
+
+def test_check_survives_an_unwritable_store(monkeypatch, tmp_path):
+    (tmp_path / "var").write_text("not a directory")
+    monkeypatch.setenv("OMD_ROOT", str(tmp_path))
+    items = run(section())
+    assert metrics(items)["oposs_zimbra_licences_total"] == 3
+    assert any("Cannot store the domains" in r.details for r in results(items))
+    assert all(r.state == State.OK for r in results(items))
