@@ -1,7 +1,9 @@
-"""Metrics, the stacked licence-class graph and the perfometer.
+"""Metrics, the stacked licence-class graphs and the perfometer.
 
 Checkmk picks the definitions up by their module-level names (metric_*,
-graph_*, perfometer_*), so the per-feature metrics are bound with globals().
+graph_*, perfometer_*), so those of the domains are bound with globals().
+The domains come from the file the check keeps; a new domain gets its graph
+when the web interface restarts.
 """
 
 from cmk.graphing.v1 import Title
@@ -15,51 +17,62 @@ from cmk.graphing.v1.metrics import (
     Unit,
 )
 from cmk.graphing.v1.perfometers import Closed, FocusRange, Open, Perfometer
-from cmk_addons.plugins.oposs_zimbra_licences.lib.zimbra_licences import (
-    FEATURE_SHORT_NAMES,
+from cmk_addons.plugins.oposs_zimbra_licences.lib.domain_metrics import (
+    METRIC_PREFIX,
+    domain_metric,
+    domain_prefix,
+    load_domains,
 )
-
-PREFIX = "oposs_zimbra_licences_"
 
 # Counts are plain integers without a unit symbol.
 _COUNT = Unit(DecimalNotation(""), StrictPrecision(0))
 
-metric_oposs_zimbra_licences_be = Metric(
-    name=PREFIX + "be", title=Title("BE licences"), unit=_COUNT, color=Color.BLUE)
-metric_oposs_zimbra_licences_pe = Metric(
-    name=PREFIX + "pe", title=Title("PE licences"), unit=_COUNT, color=Color.GREEN)
-metric_oposs_zimbra_licences_se = Metric(
-    name=PREFIX + "se", title=Title("SE licences"), unit=_COUNT, color=Color.ORANGE)
-metric_oposs_zimbra_licences_other = Metric(
-    name=PREFIX + "other", title=Title("Other licence classes"), unit=_COUNT,
-    color=Color.PURPLE)
+_CLASSES = {
+    "be": (Title("BE licences"), Color.BLUE),
+    "pe": (Title("PE licences"), Color.GREEN),
+    "se": (Title("SE licences"), Color.ORANGE),
+    "other": (Title("Other licence classes"), Color.PURPLE),
+}
+
+
+def _define(prefix, definition):
+    globals()[prefix + definition.name] = definition
+
+
+for _key, (_title, _color) in _CLASSES.items():
+    _define("metric_", Metric(
+        name=METRIC_PREFIX + _key, title=_title, unit=_COUNT, color=_color))
+
 metric_oposs_zimbra_licences_total = Metric(
-    name=PREFIX + "total", title=Title("Total accounts"), unit=_COUNT,
+    name=METRIC_PREFIX + "total", title=Title("Total accounts"), unit=_COUNT,
     color=Color.DARK_GRAY)
 
 metric_oposs_zimbra_licences_data_age = Metric(
-    name=PREFIX + "data_age", title=Title("Age of the ZURT data"),
+    name=METRIC_PREFIX + "data_age", title=Title("Age of the ZURT data"),
     unit=Unit(TimeNotation()), color=Color.GRAY)
 
-for _short in sorted(set(FEATURE_SHORT_NAMES.values())):
-    globals()["metric_" + PREFIX + "feature_" + _short] = Metric(
-        name=PREFIX + "feature_" + _short,
-        title=Title("Accounts with feature %s") % _short,
-        unit=_COUNT,
-        color=Color.CYAN,
-    )
-
 graph_oposs_zimbra_licences_classes = Graph(
-    name=PREFIX + "classes",
+    name=METRIC_PREFIX + "classes",
     title=Title("Zimbra accounts per licence class"),
-    compound_lines=[PREFIX + "be", PREFIX + "pe", PREFIX + "se", PREFIX + "other"],
-    simple_lines=[PREFIX + "total"],
+    compound_lines=[METRIC_PREFIX + key for key in _CLASSES],
+    simple_lines=[METRIC_PREFIX + "total"],
     # "other" is only reported when such accounts exist.
-    optional=[PREFIX + "other"],
+    optional=[METRIC_PREFIX + "other"],
 )
 
+for _domain in load_domains():
+    for _key, (_title, _color) in _CLASSES.items():
+        _define("metric_", Metric(
+            name=domain_metric(_domain, _key), title=_title, unit=_COUNT, color=_color))
+    _define("graph_", Graph(
+        name=domain_prefix(_domain),
+        title=Title("Zimbra licences %s") % _domain,
+        compound_lines=[domain_metric(_domain, key) for key in _CLASSES],
+        optional=[domain_metric(_domain, "other")],
+    ))
+
 perfometer_oposs_zimbra_licences_total_perfometer = Perfometer(
-    name=PREFIX + "total_perfometer",
+    name=METRIC_PREFIX + "total_perfometer",
     focus_range=FocusRange(Closed(0), Open(100)),
-    segments=[PREFIX + "total"],
+    segments=[METRIC_PREFIX + "total"],
 )

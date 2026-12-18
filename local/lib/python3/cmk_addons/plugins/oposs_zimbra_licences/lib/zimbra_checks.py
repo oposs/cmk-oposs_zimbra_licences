@@ -1,13 +1,18 @@
-"""Check helpers shared by the Zimbra Licences check plugins."""
+"""Check helpers of the Zimbra Licenses check plugin."""
 
 import time
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Mapping
 
 from cmk.agent_based.v2 import CheckResult, Metric, Result, State, check_levels, render
+from cmk_addons.plugins.oposs_zimbra_licences.lib.domain_metrics import (
+    METRIC_PREFIX,
+    domain_metric,
+)
 from cmk_addons.plugins.oposs_zimbra_licences.lib.zimbra_licences import (
+    CLASSES,
     Account,
     Section,
-    feature_counts,
+    class_counts,
     other_classes,
 )
 
@@ -17,7 +22,6 @@ NO_LEVELS = ("no_levels", None)
 EXPORT_OFF_TEXT = (
     "ZURT CSV export is switched off (account.level.data=false in zurt.properties)"
 )
-METRIC_PREFIX = "oposs_zimbra_licences_"
 
 
 def data_time_text(mtime: float) -> str:
@@ -70,17 +74,20 @@ def check_source(
     return results, not too_old
 
 
+def counts_text(counts: Mapping[str, int]) -> str:
+    other = f", other {counts['other']}" if counts["other"] > 0 else ""
+    return (
+        f"BE {counts['be']}, PE {counts['pe']}, SE {counts['se']}{other}, "
+        f"total {counts['total']}"
+    )
+
+
 def check_counts(
     counts: Mapping[str, int], params: Mapping, with_metrics: bool, mtime: float
 ) -> CheckResult:
-    other = counts.get("other", 0)
-    other_text = f", other {other}" if other > 0 else ""
     yield Result(
         state=State.OK,
-        summary=(
-            f"BE {counts['be']}, PE {counts['pe']}, SE {counts['se']}{other_text}, "
-            f"total {counts['total']} (data from {data_time_text(mtime)})"
-        ),
+        summary=f"{counts_text(counts)} (data from {data_time_text(mtime)})",
     )
     for key in ("be", "pe", "se", "total"):
         yield from check_levels(
@@ -110,20 +117,19 @@ def check_other_classes(
     )
 
 
-def check_features(
-    section: Section,
-    accounts: Iterable[Account],
-    selected: Sequence[str],
-    with_metrics: bool,
-) -> CheckResult:
-    counts = feature_counts(section, accounts)
-    for short in selected:
-        if short not in counts:
-            continue
-        yield from check_levels(
-            counts[short],
-            metric_name=METRIC_PREFIX + "feature_" + short if with_metrics else None,
-            label=f"Feature {short}",
-            render_func=str,
-            notice_only=True,
+def check_domains(accounts: Iterable[Account], with_metrics: bool) -> CheckResult:
+    """One line per domain in the details, and the metrics of its graph."""
+    by_domain: dict[str, list[Account]] = {}
+    for account in accounts:
+        by_domain.setdefault(account.domain, []).append(account)
+    for domain, members in sorted(by_domain.items()):
+        counts = class_counts(members)
+        yield Result(
+            state=State.OK, notice=f"{domain or '(empty)'}: {counts_text(counts)}"
         )
+        if not with_metrics or not domain:
+            continue
+        for key in CLASSES:
+            yield Metric(domain_metric(domain, key), counts[key])
+        if counts["other"] > 0:
+            yield Metric(domain_metric(domain, "other"), counts["other"])

@@ -1,33 +1,36 @@
-title: Zimbra Licences: Total
+title: Zimbra Licences: Accounts per Licence Class and Domain
 agents: linux
 catalog: app/zimbra
 license: GPL
 distribution: check_mk
 description:
- This check summarises the Zimbra licence counts of one Zimbra installation.
- The agent plugin {oposs_zimbra_licences} reads the newest ZURT account
- report (CSV) and sends its rows without the e-mail addresses.
+ This check counts the licences of one Zimbra installation. The agent plugin
+ {oposs_zimbra_licences} reads the newest ZURT account report (CSV) and sends
+ its rows without the e-mail addresses.
 
  The service shows the accounts per licence class (BE, PE, SE), the total
  and the time of the CSV, for example "BE 12, PE 3, SE 0, total 15 (data
- from 2026-12-17 23:30)". Accounts of other classes are counted as other,
- shown as ", other N" before the total and named in the details. The service
- is WARN with "N accounts without a known licence class: XE, (empty)", as
- these accounts cannot be billed. The details also show the ZURT version, the
- name of the CSV file and the number of accounts that have each selected
- feature enabled. Feature columns that ZURT adds later are not counted until
- the plugin knows them. The rule "Zimbra Licenses" selects the features
- (default: all) and sets upper levels per class and for the total.
+ from 2026-12-17 23:30)". The details list the same counts for each domain,
+ the ZURT version and the name of the CSV file. One graph stacks the classes
+ of the whole installation, and one graph per domain stacks those of the
+ domain. The graph of a new domain appears after a restart of the web
+ interface.
+
+ Accounts of other classes are counted as other, shown as ", other N" before
+ the total and named in the details. The service is WARN with "N accounts
+ without a known licence class: XE, (empty)", as these accounts cannot be
+ billed.
 
  The service is WARN when the CSV is older than 26 hours and CRIT when it is
- older than 48 hours. The rule changes both levels. The service is CRIT when
- ZURT writes no CSV because {account.level.data=false} in
+ older than 48 hours. The rule "Zimbra Licenses" changes both levels and sets
+ upper levels per class and for the total. The service is CRIT when ZURT
+ writes no CSV because {account.level.data=false} in
  {/opt/zurt/conf/zurt.properties}: "ZURT CSV export is switched off
  (account.level.data=false in zurt.properties)". It is CRIT with the error
  text when the agent plugin finds no data directory, no CSV or an unreadable
  CSV, and WARN when it skipped rows of the CSV ("N rows of FILE could not be
- read, counts may be incomplete"). While the data is older than
- the CRIT level the service writes no count metrics.
+ read, counts may be incomplete"). While the data is older than the CRIT
+ level the service writes no count metrics.
 
 discovery:
  One service is created when the agent sends the {oposs_zimbra_licences}

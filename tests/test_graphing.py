@@ -1,118 +1,111 @@
-"""The graphing definitions agree with the metrics the checks yield."""
+"""The graphing definitions agree with the metrics the check yields."""
 
+import importlib
 import json
-import time
 
 import pytest
 from cmk.agent_based.v2 import Metric
 from cmk.graphing.v1 import graphs, metrics, perfometers
 from cmk_addons.plugins.oposs_zimbra_licences.agent_based.oposs_zimbra_licences import (
-    check_plugin_oposs_zimbra_licences_domain as dom_plugin,
-)
-from cmk_addons.plugins.oposs_zimbra_licences.agent_based.oposs_zimbra_licences import (
-    check_plugin_oposs_zimbra_licences_summary as sum_plugin,
+    check_plugin_oposs_zimbra_licences_summary as plugin,
 )
 from cmk_addons.plugins.oposs_zimbra_licences.graphing import (
-    oposs_zimbra_licences as graphing,
+    oposs_zimbra_licences as graphing_module,
 )
-from cmk_addons.plugins.oposs_zimbra_licences.lib.zimbra_licences import (
-    FEATURE_SHORT_NAMES,
-    parse_section,
-)
+from cmk_addons.plugins.oposs_zimbra_licences.lib.zimbra_licences import parse_section
 
 PREFIX = "oposs_zimbra_licences_"
 MTIME = 1797550200
+KINDS = (("metric_", metrics.Metric), ("graph_", graphs.Graph),
+         ("perfometer_", perfometers.Perfometer))
 
 
-@pytest.fixture(autouse=True)
-def utc(monkeypatch):
-    monkeypatch.setenv("TZ", "UTC")
-    time.tzset()
-    yield
-    monkeypatch.undo()
-    time.tzset()
+@pytest.fixture
+def checked(monkeypatch, tmp_path):
+    """Run the check on a site, then load the graphing module as a restart does."""
+    monkeypatch.setenv("OMD_ROOT", str(tmp_path))
+    rows = [["a.example", c, "c1", "1"] for c in ("BE", "PE", "SE", "XX")]
+    rows.append(["b.example", "BE", "c1", "1"])
+    section = parse_section([[json.dumps({
+        "format": 1, "file": "m.csv", "file_mtime": MTIME, "now": MTIME + 3600,
+        "account_level_data": True, "zurt_version": "1.0", "features": [],
+        "rows": rows, "skipped_rows": 0, "error": None,
+    })]])
+    entries = list(plugin.check_function(params=plugin.check_default_parameters, section=section))
+    names = {e.name for e in entries if isinstance(e, Metric)}
+    return names, load_graphing()
 
 
-def defined(prefix, kind):
-    return {n: v for n, v in vars(graphing).items()
+def load_graphing():
+    """The module's definitions, freshly evaluated."""
+    spec = importlib.util.spec_from_file_location("graphing_fresh", graphing_module.__file__)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def defined(module, prefix, kind):
+    return {n: v for n, v in vars(module).items()
             if n.startswith(prefix) and isinstance(v, kind)}
 
 
-def yielded_metric_names():
-    """Every metric both checks yield, features switched on."""
-    features = sorted(FEATURE_SHORT_NAMES)
-    rows = [["a.example", "BE", "c1", "1"], ["a.example", "PE", "c1", "1"],
-            ["a.example", "SE", "c1", "1"], ["a.example", "XX", "c1", "1"]]
-    data = {
-        "format": 1, "file": "m.csv", "file_mtime": MTIME, "now": MTIME + 3600,
-        "account_level_data": True, "zurt_version": "1.0",
-        "features": features, "rows": rows, "skipped_rows": 0, "error": None,
+def test_every_yielded_metric_is_defined(checked):
+    names, module = checked
+    assert PREFIX + "domain_a.example_other" in names
+    assert names <= {m.name for m in defined(module, "metric_", metrics.Metric).values()}
+
+
+def test_one_graph_for_the_total_and_one_per_domain(checked):
+    _names, module = checked
+    found = defined(module, "graph_", graphs.Graph).values()
+    assert {g.name: g.title.localize(lambda s: s) for g in found} == {
+        PREFIX + "classes": "Zimbra accounts per licence class",
+        PREFIX + "domain_a.example": "Zimbra licences a.example",
+        PREFIX + "domain_b.example": "Zimbra licences b.example",
     }
-    sec = parse_section([[json.dumps(data)]])
-    shorts = sorted(set(FEATURE_SHORT_NAMES.values()))
-    names = set()
-    for plugin, item in ((sum_plugin, None), (dom_plugin, "a.example")):
-        params = dict(plugin.check_default_parameters)
-        params["features"] = shorts
-        kwargs = {} if item is None else {"item": item}
-        for entry in plugin.check_function(params=params, section=sec, **kwargs):
-            if isinstance(entry, Metric):
-                names.add(entry.name)
-    return names
 
 
-def test_every_yielded_metric_is_defined():
-    got = yielded_metric_names()
-    assert PREFIX + "other" in got and PREFIX + "data_age" in got
-    assert PREFIX + "feature_ews" in got
-    assert got <= {m.name for m in defined("metric_", metrics.Metric).values()}
+def test_graphs_stack_exactly_the_classes(checked):
+    _names, module = checked
+    for graph in defined(module, "graph_", graphs.Graph).values():
+        base = PREFIX if graph.name == PREFIX + "classes" else graph.name + "_"
+        assert list(graph.compound_lines) == [base + c for c in ("be", "pe", "se", "other")]
+        assert list(graph.optional) == [base + "other"]
 
 
-def test_every_defined_metric_is_yielded_or_a_feature():
-    names = {m.name for m in defined("metric_", metrics.Metric).values()}
-    assert names == yielded_metric_names() | {
-        PREFIX + "feature_" + s for s in FEATURE_SHORT_NAMES.values()}
+def test_domain_graph_is_complete_without_other_accounts(checked):
+    names, module = checked
+    graph = defined(module, "graph_", graphs.Graph)["graph_" + PREFIX + "domain_b.example"]
+    assert set(graph.compound_lines) - set(graph.optional) <= names
 
 
-def test_names_prefixed_and_variables_match():
-    for prefix, kind in (("metric_", metrics.Metric), ("graph_", graphs.Graph),
-                         ("perfometer_", perfometers.Perfometer)):
-        found = defined(prefix, kind)
+def test_classes_have_the_same_colour_in_every_graph(checked):
+    _names, module = checked
+    colours = {m.name: m.color for m in defined(module, "metric_", metrics.Metric).values()}
+    for c in ("be", "pe", "se", "other"):
+        assert colours[PREFIX + "domain_a.example_" + c] is colours[PREFIX + c]
+    assert len({colours[PREFIX + c] for c in ("be", "pe", "se", "other", "total")}) == 5
+
+
+def test_names_are_prefixed_unique_and_match_the_variables(checked):
+    _names, module = checked
+    names = []
+    for prefix, kind in KINDS:
+        found = defined(module, prefix, kind)
         assert found
         for var, obj in found.items():
             assert obj.name.startswith(PREFIX)
             assert var == prefix + obj.name
+            names.append(obj.name)
+    # Metrics, graphs and perfometers share one site-wide name registry.
+    assert len(names) == len(set(names))
 
 
-def test_class_graph_stacks_exactly_the_classes():
-    graph = graphing.graph_oposs_zimbra_licences_classes
-    assert list(graph.compound_lines) == [PREFIX + c for c in ("be", "pe", "se", "other")]
-    assert list(graph.simple_lines) == [PREFIX + "total"]
-    assert set(graph.optional) <= set(graph.compound_lines)
-
-
-def test_class_colours_are_distinct():
-    colours = [defined("metric_", metrics.Metric)["metric_" + PREFIX + c].color
-               for c in ("be", "pe", "se", "other", "total")]
-    assert len(set(colours)) == 5
-
-
-def test_counts_are_unitless_integers():
-    m = graphing.metric_oposs_zimbra_licences_be
-    assert m.unit.notation.symbol == ""
-    assert m.unit.precision.digits == 0
+def test_loads_without_a_domain_list(monkeypatch, tmp_path):
+    monkeypatch.setenv("OMD_ROOT", str(tmp_path))
+    assert list(defined(load_graphing(), "graph_", graphs.Graph)) == ["graph_" + PREFIX + "classes"]
 
 
 def test_perfometer_on_total():
-    perf = graphing.perfometer_oposs_zimbra_licences_total_perfometer
+    perf = graphing_module.perfometer_oposs_zimbra_licences_total_perfometer
     assert list(perf.segments) == [PREFIX + "total"]
-    assert perf.focus_range.lower.value == 0
-    assert isinstance(perf.focus_range.upper, perfometers.Open)
-
-
-def test_names_do_not_collide():
-    # Metrics, graphs and perfometers share one site-wide name registry.
-    names = [o.name for kind, pre in ((metrics.Metric, "metric_"), (graphs.Graph, "graph_"),
-                                      (perfometers.Perfometer, "perfometer_"))
-             for o in defined(pre, kind).values()]
-    assert len(names) == len(set(names))

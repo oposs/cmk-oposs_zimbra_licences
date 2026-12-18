@@ -9,7 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### New
 
+- One graph per domain in the service `Zimbra Licenses`, stacked by licence class, and the counts per domain in its details. Restart the web interface (`omd restart apache`) after the first check and after a new domain appears.
+
 ### Changed
+
+- The services per domain (`Zimbra Licences <domain>`) and the rules "Zimbra Licences per domain" and "Zimbra Licences discovery" are gone; run a service discovery after the upgrade. A domain that leaves the data no longer raises an alarm.
+- The feature counts and their graphs are gone.
 
 ### Fixed
 
