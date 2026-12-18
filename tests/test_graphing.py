@@ -24,11 +24,11 @@ KINDS = (("metric_", metrics.Metric), ("graph_", graphs.Graph),
 def checked(monkeypatch, tmp_path):
     """Run the check on a site, then load the graphing module as a restart does."""
     monkeypatch.setenv("OMD_ROOT", str(tmp_path))
-    rows = [["a.example", c, "c1", "1"] for c in ("BE", "PE", "SE", "XX")]
+    rows = [["a.example", c, "c1", "1"] for c in ("BE", "BEP", "PE", "SE", "XX")]
     rows.append(["b.example", "BE", "c1", "1"])
     section = parse_section([[json.dumps({
         "format": 1, "file": "m.csv", "file_mtime": MTIME, "now": MTIME + 3600,
-        "account_level_data": True, "zurt_version": "1.0", "features": [],
+        "account_level_data": True, "zurt_version": "1.0", "features": ["zimbraFeatureEwsEnabled"],
         "rows": rows, "skipped_rows": 0, "error": None,
     })]])
     entries = list(plugin.check_function(params=plugin.check_default_parameters, section=section))
@@ -51,7 +51,7 @@ def defined(module, prefix, kind):
 
 def test_every_yielded_metric_is_defined(checked):
     names, module = checked
-    assert PREFIX + "domain_a.example_other" in names
+    assert PREFIX + "domain_a.example_ews" in names
     assert names <= {m.name for m in defined(module, "metric_", metrics.Metric).values()}
 
 
@@ -60,8 +60,8 @@ def test_one_graph_for_the_total_and_one_per_domain(checked):
     found = defined(module, "graph_", graphs.Graph).values()
     assert {g.name: g.title.localize(lambda s: s) for g in found} == {
         PREFIX + "classes": "Zimbra accounts per licence class",
-        PREFIX + "domain_a.example": "Zimbra licences a.example",
-        PREFIX + "domain_b.example": "Zimbra licences b.example",
+        PREFIX + "domain_a.example": "a.example",
+        PREFIX + "domain_b.example": "b.example",
     }
 
 
@@ -69,8 +69,10 @@ def test_graphs_stack_exactly_the_classes(checked):
     _names, module = checked
     for graph in defined(module, "graph_", graphs.Graph).values():
         base = PREFIX if graph.name == PREFIX + "classes" else graph.name + "_"
-        assert list(graph.compound_lines) == [base + c for c in ("be", "pe", "se", "other")]
-        assert list(graph.optional) == [base + "other"]
+        assert list(graph.compound_lines) == [base + c for c in ("be", "bep", "pe", "se")]
+        assert list(graph.optional) == [base + "ews"]
+        # On top of an edition, so it must not be part of the stack.
+        assert base + "ews" in graph.simple_lines
 
 
 def test_domain_graph_is_complete_without_other_accounts(checked):
@@ -82,9 +84,9 @@ def test_domain_graph_is_complete_without_other_accounts(checked):
 def test_classes_have_the_same_colour_in_every_graph(checked):
     _names, module = checked
     colours = {m.name: m.color for m in defined(module, "metric_", metrics.Metric).values()}
-    for c in ("be", "pe", "se", "other"):
+    for c in ("be", "bep", "pe", "se", "ews"):
         assert colours[PREFIX + "domain_a.example_" + c] is colours[PREFIX + c]
-    assert len({colours[PREFIX + c] for c in ("be", "pe", "se", "other", "total")}) == 5
+    assert len({colours[PREFIX + c] for c in ("be", "bep", "pe", "se", "ews", "total")}) == 6
 
 
 def test_names_are_prefixed_unique_and_match_the_variables(checked):
@@ -106,9 +108,13 @@ def test_loads_without_a_domain_list(monkeypatch, tmp_path):
     assert list(defined(load_graphing(), "graph_", graphs.Graph)) == ["graph_" + PREFIX + "classes"]
 
 
-def test_perfometer_on_total():
-    perf = graphing_module.perfometer_oposs_zimbra_licences_total_perfometer
-    assert list(perf.segments) == [PREFIX + "total"]
+def test_perfometer_divides_the_total_into_the_classes(checked):
+    names, module = checked
+    perf = module.perfometer_oposs_zimbra_licences_total_perfometer
+    assert list(perf.segments) == [PREFIX + c for c in ("be", "bep", "pe", "se")]
+    assert perf.focus_range.upper.value == PREFIX + "total"
+    # Checkmk shows no bar if one of its metrics is missing.
+    assert {*perf.segments, perf.focus_range.upper.value} <= names
 
 
 def test_classes_are_spelled_out_in_every_legend(checked):
@@ -116,5 +122,13 @@ def test_classes_are_spelled_out_in_every_legend(checked):
     titles = {m.name: m.title.localize(lambda s: s)
               for m in defined(module, "metric_", metrics.Metric).values()}
     for base in (PREFIX, PREFIX + "domain_a.example_"):
-        assert [titles[base + c] for c in ("be", "pe", "se")] == [
-            "Business Email Edition", "Professional Edition", "Standard Edition"]
+        assert [titles[base + c] for c in ("be", "bep", "pe", "se", "ews")] == [
+            "Business Email Edition", "Business Email Edition Plus",
+            "Professional Edition", "Standard Edition",
+            "Outlook (EWS)"]
+
+
+def test_there_is_no_other_class(checked):
+    names, module = checked
+    defined_names = {m.name for m in defined(module, "metric_", metrics.Metric).values()}
+    assert not [n for n in names | defined_names if n.endswith("_other")]

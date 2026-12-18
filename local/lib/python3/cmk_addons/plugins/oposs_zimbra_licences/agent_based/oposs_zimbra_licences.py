@@ -15,13 +15,12 @@ from cmk_addons.plugins.oposs_zimbra_licences.lib.zimbra_checks import (
     NO_LEVELS,
     check_counts,
     check_domains,
-    check_other_classes,
     check_source,
     source_blocked,
 )
 from cmk_addons.plugins.oposs_zimbra_licences.lib.zimbra_licences import (
-    class_counts,
     domains,
+    ews_count,
     parse_section,
 )
 
@@ -44,11 +43,15 @@ def check_oposs_zimbra_licences_summary(params, section) -> CheckResult:
         yield from source_results
         return
 
-    counts = class_counts(section.accounts)
-    yield from check_counts(counts, params, with_metrics, section.file_mtime)
+    yield from check_counts(
+        section.accounts,
+        ews_count(section, section.accounts),
+        params,
+        with_metrics,
+        section.file_mtime,
+    )
     yield from source_results
 
-    yield from check_other_classes(counts, section.accounts)
     yield Result(
         state=State.OK,
         notice=f"ZURT version {section.zurt_version}, file {section.file}",
@@ -58,7 +61,7 @@ def check_oposs_zimbra_licences_summary(params, section) -> CheckResult:
             state=State.OK,
             notice="account.level.data not found in zurt.properties",
         )
-    yield from check_domains(section.accounts, with_metrics)
+    yield from check_domains(section, with_metrics)
     try:
         remember_domains(domains(section))
     except OSError as exc:
@@ -78,6 +81,7 @@ check_plugin_oposs_zimbra_licences_summary = CheckPlugin(
     check_default_parameters={
         "data_age": DATA_AGE_DEFAULT,
         "levels_be": NO_LEVELS,
+        "levels_bep": NO_LEVELS,
         "levels_pe": NO_LEVELS,
         "levels_se": NO_LEVELS,
         "levels_total": NO_LEVELS,

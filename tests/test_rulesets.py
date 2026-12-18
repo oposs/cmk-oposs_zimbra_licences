@@ -42,7 +42,7 @@ def test_defaults_validate_against_the_form():
     assert age.level_direction is LevelDirection.UPPER
     assert isinstance(age.form_spec_template, TimeSpan)
     assert ("fixed", age.prefill_fixed_levels.value) == defaults["data_age"]
-    for name in ("levels_be", "levels_pe", "levels_se", "levels_total"):
+    for name in ("levels_be", "levels_bep", "levels_pe", "levels_se", "levels_total"):
         form = elements[name].parameter_form
         assert isinstance(form, SimpleLevels)
         assert form.level_direction is LevelDirection.UPPER

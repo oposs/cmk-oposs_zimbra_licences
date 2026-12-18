@@ -61,7 +61,9 @@ def metrics(items):
 
 def test_summary_ok_counts_and_text():
     items = run(section())
-    assert results(items)[0].summary == "BE 2, PE 1, SE 0, total 3 (data from 2026-12-17 23:30)"
+    assert results(items)[0].summary == (
+        "Business Email Edition 2, Professional Edition 1, Standard Edition 0, total 3, "
+        "Outlook (EWS) 2 (data from 2026-12-17 23:30)")
     m = metrics(items)
     assert m["oposs_zimbra_licences_be"] == 2
     assert m["oposs_zimbra_licences_total"] == 3
@@ -76,7 +78,8 @@ def test_discovery():
 
 def test_summary_header_only_is_ok_with_zero():
     items = run(section(rows=[]))
-    assert results(items)[0].summary.startswith("BE 0, PE 0, SE 0, total 0")
+    assert results(items)[0].summary.startswith(
+        "Business Email Edition 0, Professional Edition 0, Standard Edition 0, total 0")
     assert metrics(items)["oposs_zimbra_licences_total"] == 0
 
 
@@ -117,28 +120,20 @@ def test_summary_skipped_rows_warn():
     assert results(items).count(warn) == 1
 
 
-def test_summary_other_class_summary_text_and_warn():
+def test_unknown_class_shows_its_code_and_keeps_the_state():
     items = run(section(rows=[["a", "BE", "c", "0"], ["a", "XE", "c", "0"], ["a", "", "c", "0"]]))
     assert results(items)[0].summary == (
-        "BE 1, PE 0, SE 0, other 2, total 3 (data from 2026-12-17 23:30)")
-    assert Result(
-        state=State.WARN,
-        summary="2 accounts without a known licence class: (empty), XE",
-    ) in results(items)
-    assert any(r.details == "Other classes: (empty), XE" for r in results(items))
+        "Business Email Edition 1, Professional Edition 0, Standard Edition 0, "
+        "(no class) 1, XE 1, total 3, Outlook (EWS) 0 (data from 2026-12-17 23:30)")
+    assert all(r.state == State.OK for r in results(items))
+    assert not [n for n in metrics(items) if "other" in n or "xe" in n]
 
 
-def test_summary_without_other_has_no_other_text():
-    assert "other" not in results(run(section()))[0].summary
-
-
-def test_summary_other_classes_and_unknown_flag():
-    items = run(section(rows=[["a", "XX", "c", "0"]], account_level_data=None))
+def test_summary_details():
+    items = run(section(account_level_data=None))
     text = " ".join(r.details for r in results(items))
-    assert "XX" in text
     assert "account.level.data not found in zurt.properties" in text
     assert "ZURT version 1.0, file m.csv" in text
-    assert metrics(items)["oposs_zimbra_licences_other"] == 1
 
 
 def test_summary_levels_on_total():
@@ -158,19 +153,20 @@ D = "oposs_zimbra_licences_domain_"
 def test_domain_counts_in_details_and_metrics():
     items = run(section())
     details = [r.details for r in results(items)]
-    assert "a.example: BE 2, PE 0, SE 0, total 2" in details
-    assert "b.example: BE 0, PE 1, SE 0, total 1" in details
+    assert "a.example: Business Email Edition 2, total 2, Outlook (EWS) 1" in details
+    assert "b.example: Professional Edition 1, total 1, Outlook (EWS) 1" in details
     got = {n: v for n, v in metrics(items).items() if n.startswith(D)}
     assert got == {
-        D + "a.example_be": 2, D + "a.example_pe": 0, D + "a.example_se": 0,
-        D + "b.example_be": 0, D + "b.example_pe": 1, D + "b.example_se": 0,
+        D + "a.example_be": 2, D + "a.example_bep": 0, D + "a.example_pe": 0, D + "a.example_se": 0,
+        D + "a.example_ews": 1, D + "b.example_ews": 1,
+        D + "b.example_be": 0, D + "b.example_bep": 0, D + "b.example_pe": 1, D + "b.example_se": 0,
     }
 
 
-def test_domain_other_class_has_metric_and_text():
+def test_domain_line_shows_an_unknown_class():
     items = run(section(rows=[["a.example", "BE", "c", "0"], ["a.example", "XE", "c", "0"]]))
-    assert "a.example: BE 1, PE 0, SE 0, other 1, total 2" in [r.details for r in results(items)]
-    assert metrics(items)[D + "a.example_other"] == 1
+    assert "a.example: Business Email Edition 1, XE 1, total 2" in [
+        r.details for r in results(items)]
 
 
 def test_no_feature_metrics():
@@ -195,4 +191,30 @@ def test_check_survives_an_unwritable_store(monkeypatch, tmp_path):
     items = run(section())
     assert metrics(items)["oposs_zimbra_licences_total"] == 3
     assert any("Cannot store the domains" in r.details for r in results(items))
+    assert all(r.state == State.OK for r in results(items))
+
+
+def test_ews_is_counted_but_not_added_to_the_total():
+    got = metrics(run(section()))
+    assert got["oposs_zimbra_licences_ews"] == 2
+    assert got["oposs_zimbra_licences_total"] == 3
+
+
+def test_without_the_ews_column_nothing_is_claimed():
+    items = run(section(features=["zimbraFeatureVoiceEnabled"]))
+    assert "EWS" not in " ".join(r.summary + r.details for r in results(items))
+    assert not [n for n in metrics(items) if n.endswith("ews")]
+
+
+def test_unknown_or_missing_ews_flag_does_not_count():
+    items = run(section(rows=[["a.example", "PE", "c", "?"], ["a.example", "PE", "c", ""]]))
+    assert metrics(items)["oposs_zimbra_licences_ews"] == 0
+
+
+def test_business_email_edition_plus_is_a_class_of_its_own():
+    items = run(section(rows=[["a.example", "BEP", "c", "0"], ["a.example", "BE", "c", "0"]]))
+    assert results(items)[0].summary.startswith(
+        "Business Email Edition 1, Business Email Edition Plus 1, Professional Edition 0, ")
+    assert metrics(items)["oposs_zimbra_licences_bep"] == 1
+    assert metrics(items)[D + "a.example_bep"] == 1
     assert all(r.state == State.OK for r in results(items))

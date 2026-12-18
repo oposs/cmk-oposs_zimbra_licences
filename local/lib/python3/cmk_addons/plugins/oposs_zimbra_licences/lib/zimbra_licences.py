@@ -10,9 +10,20 @@ from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass
 
-CLASSES = ("be", "pe", "se")
+CLASSES = ("be", "bep", "pe", "se")
 
-EMPTY_CLASS = "(empty)"
+CLASS_TITLES = {
+    "be": "Business Email Edition",
+    "bep": "Business Email Edition Plus",
+    "pe": "Professional Edition",
+    "se": "Standard Edition",
+}
+
+# Licensed on top of the edition, so these accounts are in a class as well.
+EWS_COLUMN = "zimbraFeatureEwsEnabled"
+EWS_TITLE = "Outlook (EWS)"
+
+EMPTY_CLASS = "(no class)"
 
 
 @dataclass(frozen=True)
@@ -77,24 +88,30 @@ def parse_section(string_table: list[list[str]]) -> Section | None:
     )
 
 
-def _class_key(account: Account) -> str:
-    key = account.licence_class.strip().lower()
-    return key if key in CLASSES else "other"
-
-
 def class_counts(accounts: Iterable[Account]) -> dict[str, int]:
-    counts = Counter(_class_key(a) for a in accounts)
+    """Accounts per licence class; the total includes those of unknown classes."""
+    counts = Counter(a.licence_class.lower() for a in accounts)
     result = {name: counts[name] for name in CLASSES}
-    result["other"] = counts["other"]
     result["total"] = sum(counts.values())
     return result
 
 
-def other_classes(accounts: Iterable[Account]) -> list[str]:
-    """Distinct class values outside BE/PE/SE, sorted; an empty value shows as '(empty)'."""
-    return sorted(
-        {a.licence_class or EMPTY_CLASS for a in accounts if _class_key(a) == "other"}
+def unknown_classes(accounts: Iterable[Account]) -> dict[str, int]:
+    """Accounts per class outside CLASSES, by the code ZURT uses."""
+    counts = Counter(
+        a.licence_class or EMPTY_CLASS
+        for a in accounts
+        if a.licence_class.lower() not in CLASSES
     )
+    return dict(sorted(counts.items()))
+
+
+def ews_count(section: Section, accounts: Iterable[Account]) -> int | None:
+    """Accounts with Exchange Web Services; None if ZURT does not report them."""
+    if EWS_COLUMN not in section.features:
+        return None
+    index = section.features.index(EWS_COLUMN)
+    return sum(1 for a in accounts if a.flags[index : index + 1] == "1")
 
 
 def domains(section: Section) -> list[str]:

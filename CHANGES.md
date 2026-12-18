@@ -9,7 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### New
 
+- The licence class BEP, Business Email Edition Plus, which counted as "other" before.
+- The accounts that need an Outlook (EWS) licence, in total and per domain: as a number in the texts and as a line in the graphs. They are already counted in their edition, so the total does not change.
+
 ### Changed
+
+- The bar in the service list is divided into the licence classes, in the colours of the graphs.
+- There is no class "other" any more, neither in the texts nor in the graphs. An unknown licence class shows with the code ZURT uses and no longer puts the service on WARN.
+- The title of a domain graph is only the domain.
+- The service text and the lines per domain spell out the licence names; the lines per domain leave out counts of 0.
 
 ### Fixed
 
