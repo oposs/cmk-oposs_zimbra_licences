@@ -15,7 +15,9 @@ from cmk.graphing.v1.metrics import (
     Unit,
 )
 from cmk.graphing.v1.perfometers import Closed, FocusRange, Open, Perfometer
-from cmk_addons.plugins.oposs_zimbra_licences.lib.zimbra_licences import FEATURE_SHORT_NAMES
+from cmk_addons.plugins.oposs_zimbra_licences.lib.zimbra_licences import (
+    FEATURE_SHORT_NAMES,
+)
 
 PREFIX = "oposs_zimbra_licences_"
 

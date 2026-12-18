@@ -1,11 +1,9 @@
-#!/usr/bin/env python3
 """Check helpers shared by the Zimbra Licences check plugins."""
 
 import time
-from typing import Iterable, List, Mapping, Sequence, Tuple, Union
+from collections.abc import Iterable, Mapping, Sequence
 
 from cmk.agent_based.v2 import CheckResult, Metric, Result, State, check_levels, render
-
 from cmk_addons.plugins.oposs_zimbra_licences.lib.zimbra_licences import (
     Account,
     Section,
@@ -37,7 +35,7 @@ def source_blocked(section: Section) -> bool:
 
 def check_source(
     section: Section, age_levels
-) -> Tuple[List[Union[Result, Metric]], bool]:
+) -> tuple[list[Result | Metric], bool]:
     """Evaluate error, export switch and data age.
 
     The bool says whether count metrics may be written.
@@ -62,8 +60,10 @@ def check_source(
         results.append(
             Result(
                 state=State.WARN,
-                summary="%d rows of %s could not be read, counts may be incomplete"
-                % (section.skipped_rows, section.file),
+                summary=(
+                    f"{section.skipped_rows} rows of {section.file} could not be read, "
+                    "counts may be incomplete"
+                ),
             )
         )
     too_old = any(isinstance(r, Result) and r.state == State.CRIT for r in results)
@@ -74,22 +74,18 @@ def check_counts(
     counts: Mapping[str, int], params: Mapping, with_metrics: bool, mtime: float
 ) -> CheckResult:
     other = counts.get("other", 0)
+    other_text = f", other {other}" if other > 0 else ""
     yield Result(
         state=State.OK,
-        summary="BE %d, PE %d, SE %d%s, total %d (data from %s)"
-        % (
-            counts["be"],
-            counts["pe"],
-            counts["se"],
-            ", other %d" % other if other > 0 else "",
-            counts["total"],
-            data_time_text(mtime),
+        summary=(
+            f"BE {counts['be']}, PE {counts['pe']}, SE {counts['se']}{other_text}, "
+            f"total {counts['total']} (data from {data_time_text(mtime)})"
         ),
     )
     for key in ("be", "pe", "se", "total"):
         yield from check_levels(
             counts[key],
-            levels_upper=params.get("levels_%s" % key, NO_LEVELS),
+            levels_upper=params.get(f"levels_{key}", NO_LEVELS),
             metric_name=METRIC_PREFIX + key if with_metrics else None,
             label=key.upper() if key != "total" else "Total",
             render_func=str,
@@ -107,11 +103,11 @@ def check_other_classes(
     if other <= 0:
         return
     names = ", ".join(other_classes(accounts))
-    yield Result(state=State.OK, notice="Other classes: %s" % names)
+    yield Result(state=State.OK, notice=f"Other classes: {names}")
     if warn:
         yield Result(
             state=State.WARN,
-            summary="%d accounts without a known licence class: %s" % (other, names),
+            summary=f"{other} accounts without a known licence class: {names}",
         )
 
 
@@ -128,7 +124,7 @@ def check_features(
         yield from check_levels(
             counts[short],
             metric_name=METRIC_PREFIX + "feature_" + short if with_metrics else None,
-            label="Feature %s" % short,
+            label=f"Feature {short}",
             render_func=str,
             notice_only=True,
         )

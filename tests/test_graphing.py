@@ -4,16 +4,20 @@ import json
 import time
 
 import pytest
-
 from cmk.agent_based.v2 import Metric
 from cmk.graphing.v1 import graphs, metrics, perfometers
-
 from cmk_addons.plugins.oposs_zimbra_licences.agent_based.oposs_zimbra_licences import (
     check_plugin_oposs_zimbra_licences_cos as cos_plugin,
+)
+from cmk_addons.plugins.oposs_zimbra_licences.agent_based.oposs_zimbra_licences import (
     check_plugin_oposs_zimbra_licences_domain as dom_plugin,
+)
+from cmk_addons.plugins.oposs_zimbra_licences.agent_based.oposs_zimbra_licences import (
     check_plugin_oposs_zimbra_licences_summary as sum_plugin,
 )
-from cmk_addons.plugins.oposs_zimbra_licences.graphing import oposs_zimbra_licences as graphing
+from cmk_addons.plugins.oposs_zimbra_licences.graphing import (
+    oposs_zimbra_licences as graphing,
+)
 from cmk_addons.plugins.oposs_zimbra_licences.lib.zimbra_licences import (
     FEATURE_SHORT_NAMES,
     parse_section,

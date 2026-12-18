@@ -1,8 +1,7 @@
-#!/usr/bin/env python3
 """Agent section and checks for the Zimbra licence counts (ZURT export)."""
 
 import re
-from typing import Sequence
+from collections.abc import Sequence
 
 from cmk.agent_based.v2 import (
     AgentSection,
@@ -13,13 +12,12 @@ from cmk.agent_based.v2 import (
     Service,
     State,
 )
-
 from cmk_addons.plugins.oposs_zimbra_licences.lib.zimbra_checks import (
     DATA_AGE_DEFAULT,
     NO_LEVELS,
     check_counts,
-    check_other_classes,
     check_features,
+    check_other_classes,
     check_source,
     source_blocked,
 )
@@ -57,7 +55,7 @@ def check_oposs_zimbra_licences_summary(params, section) -> CheckResult:
     yield from check_other_classes(counts, section.accounts, warn=True)
     yield Result(
         state=State.OK,
-        notice="ZURT version %s, file %s" % (section.zurt_version, section.file),
+        notice=f"ZURT version {section.zurt_version}, file {section.file}",
     )
     if section.account_level_data is None:
         yield Result(
