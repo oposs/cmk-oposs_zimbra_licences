@@ -4,8 +4,8 @@ from cmk_addons.plugins.oposs_zimbra_licences.lib.zimbra_licences import (
     Account,
     class_counts,
     domains,
-    other_classes,
     parse_section,
+    unknown_classes,
 )
 
 
@@ -25,8 +25,8 @@ def payload(**over):
 
 def test_class_counts_with_unknown_and_empty():
     acc = [A("d", "BE"), A("d", "PE"), A("d", "XE"), A("d", "")]
-    assert class_counts(acc) == {"be": 1, "pe": 1, "se": 0, "other": 2, "total": 4}
-    assert other_classes(acc) == ["(empty)", "XE"]
+    assert class_counts(acc) == {"be": 1, "bep": 0, "pe": 1, "se": 0, "total": 4}
+    assert unknown_classes(acc) == {"(no class)": 1, "XE": 1}
 
 
 def test_parse_section_header_only():

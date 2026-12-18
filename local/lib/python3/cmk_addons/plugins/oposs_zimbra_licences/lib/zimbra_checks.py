@@ -9,11 +9,14 @@ from cmk_addons.plugins.oposs_zimbra_licences.lib.domain_metrics import (
     domain_metric,
 )
 from cmk_addons.plugins.oposs_zimbra_licences.lib.zimbra_licences import (
+    CLASS_TITLES,
     CLASSES,
+    EWS_TITLE,
     Account,
     Section,
     class_counts,
-    other_classes,
+    ews_count,
+    unknown_classes,
 )
 
 DATA_AGE_DEFAULT = ("fixed", (93600.0, 172800.0))
@@ -74,62 +77,65 @@ def check_source(
     return results, not too_old
 
 
-def counts_text(counts: Mapping[str, int]) -> str:
-    other = f", other {counts['other']}" if counts["other"] > 0 else ""
-    return (
-        f"BE {counts['be']}, PE {counts['pe']}, SE {counts['se']}{other}, "
-        f"total {counts['total']}"
-    )
+def counts_text(
+    accounts: Iterable[Account], ews: int | None, zeros: bool = True
+) -> str:
+    accounts = list(accounts)
+    counts = class_counts(accounts)
+    parts = [
+        f"{title} {counts[key]}"
+        for key, title in CLASS_TITLES.items()
+        if counts[key] > 0 or (zeros and key != "bep")
+    ]
+    # A class the plugin does not know shows with ZURT's code, so that the
+    # numbers still add up to the total.
+    parts += [f"{code} {number}" for code, number in unknown_classes(accounts).items()]
+    parts.append(f"total {counts['total']}")
+    if ews is not None and (zeros or ews > 0):
+        parts.append(f"{EWS_TITLE} {ews}")
+    return ", ".join(parts)
 
 
 def check_counts(
-    counts: Mapping[str, int], params: Mapping, with_metrics: bool, mtime: float
+    accounts: Iterable[Account],
+    ews: int | None,
+    params: Mapping,
+    with_metrics: bool,
+    mtime: float,
 ) -> CheckResult:
     yield Result(
         state=State.OK,
-        summary=f"{counts_text(counts)} (data from {data_time_text(mtime)})",
+        summary=f"{counts_text(accounts, ews)} (data from {data_time_text(mtime)})",
     )
-    for key in ("be", "pe", "se", "total"):
+    counts = class_counts(accounts)
+    for key in (*CLASSES, "total"):
         yield from check_levels(
             counts[key],
             levels_upper=params.get(f"levels_{key}", NO_LEVELS),
             metric_name=METRIC_PREFIX + key if with_metrics else None,
-            label=key.upper() if key != "total" else "Total",
+            label=CLASS_TITLES.get(key, "Total"),
             render_func=str,
             notice_only=True,
         )
-    if with_metrics and counts.get("other", 0) > 0:
-        yield Metric(METRIC_PREFIX + "other", counts["other"])
+    if with_metrics and ews is not None:
+        yield Metric(METRIC_PREFIX + "ews", ews)
 
 
-def check_other_classes(
-    counts: Mapping[str, int], accounts: Iterable[Account]
-) -> CheckResult:
-    """Name the classes outside BE/PE/SE; WARN, as such accounts cannot be billed."""
-    other = counts.get("other", 0)
-    if other <= 0:
-        return
-    names = ", ".join(other_classes(accounts))
-    yield Result(state=State.OK, notice=f"Other classes: {names}")
-    yield Result(
-        state=State.WARN,
-        summary=f"{other} accounts without a known licence class: {names}",
-    )
-
-
-def check_domains(accounts: Iterable[Account], with_metrics: bool) -> CheckResult:
+def check_domains(section: Section, with_metrics: bool) -> CheckResult:
     """One line per domain in the details, and the metrics of its graph."""
     by_domain: dict[str, list[Account]] = {}
-    for account in accounts:
+    for account in section.accounts:
         by_domain.setdefault(account.domain, []).append(account)
     for domain, members in sorted(by_domain.items()):
         counts = class_counts(members)
+        ews = ews_count(section, members)
         yield Result(
-            state=State.OK, notice=f"{domain or '(empty)'}: {counts_text(counts)}"
+            state=State.OK,
+            notice=f"{domain or '(empty)'}: {counts_text(members, ews, zeros=False)}",
         )
         if not with_metrics or not domain:
             continue
         for key in CLASSES:
             yield Metric(domain_metric(domain, key), counts[key])
-        if counts["other"] > 0:
-            yield Metric(domain_metric(domain, "other"), counts["other"])
+        if ews is not None:
+            yield Metric(domain_metric(domain, "ews"), ews)

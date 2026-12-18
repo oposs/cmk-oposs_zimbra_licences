@@ -3,12 +3,16 @@
 [![CI](https://github.com/oposs/cmk-oposs_zimbra_licences/actions/workflows/ci.yml/badge.svg)](https://github.com/oposs/cmk-oposs_zimbra_licences/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/oposs/cmk-oposs_zimbra_licences)](https://github.com/oposs/cmk-oposs_zimbra_licences/releases/latest)
 
-Counts the licences of a Zimbra installation by licence class (BE Business
-Email Edition, PE Professional Edition, SE Standard Edition) and shows them in one Checkmk service, with a stacked graph for the total and one
-for each domain. An agent plugin on the Zimbra host reads the newest account
-report of ZURT (Zimbra Usage Reporting Tool) and passes the rows to Checkmk
-without the e-mail addresses. Checkmk does the counting. The plugin needs only
-the Python 3 standard library.
+Counts the licences of a Zimbra installation and shows them in one Checkmk
+service, with a stacked graph for the total and one for each domain. The licence
+classes are Business Email Edition (BE), Business Email Edition Plus (BEP),
+Professional Edition (PE) and Standard Edition (SE); the Outlook (EWS) licences
+are counted as well.
+
+An agent plugin on the Zimbra host reads the newest account report of ZURT
+(Zimbra Usage Reporting Tool) and passes the rows to Checkmk without the e-mail
+addresses. Checkmk does the counting. The plugin needs only the Python 3
+standard library.
 
 ![Stacked graphs of the service Zimbra Licenses: the total and two domains](docs/images/zimbra-licenses.png)
 
@@ -17,7 +21,8 @@ the Python 3 standard library.
 - One service, `Zimbra Licenses`: accounts per class and total, counts per
   domain in the details, ZURT version, CSV file name, data age.
 - A graph of the whole installation and one graph per domain, each stacked by
-  licence class.
+  licence class, with a line for the accounts that need an Outlook (EWS)
+  licence.
 - WARN at 26 hours and CRIT at 48 hours of data age, CRIT when ZURT's CSV
   export is switched off.
 - No count metrics while the data is older than the CRIT level, so the
@@ -147,18 +152,25 @@ total for the whole installation.
 
 ## Service output
 
-The service shows `BE 12, PE 3, SE 0, total 15 (data from 2026-12-17 23:30)`.
+The service shows `Business Email Edition 12, Professional Edition 3, Standard
+Edition 0, total 15, Outlook (EWS) 3 (data from 2026-12-17 23:30)`.
 The time is the modification time of the CSV in the local time of the site. The
-details have one line per domain, for example
-`example.com: BE 2, PE 1, SE 0, total 3`.
+details have one line per domain, for example `example.com: Business Email
+Edition 2, Professional Edition 1, total 3, Outlook (EWS) 1`. Counts of 0 are
+left out there.
+
+Outlook (EWS) is licensed on top of an edition. Its number is the accounts with
+`zimbraFeatureEwsEnabled`, which are also counted in their edition, so it is not
+part of the total and shows as a line in the graphs.
 
 Billing reads these lines on the cutoff date. The metrics
-(`oposs_zimbra_licences_be`, `_pe`, `_se`, `_other`, `_total`, `_data_age` and
+(`oposs_zimbra_licences_be`, `_bep`, `_pe`, `_se`, `_total`, `_ews`, `_data_age` and
 `_domain_<domain>_<class>`) serve trends.
 
-Accounts of a class other than BE, PE and SE show as `other N` and put the
-service on WARN, because they cannot be billed. Rows of the CSV that the agent
-could not read also put it on WARN. When the agent reports an error or the
+An account of a licence class the plugin does not know counts in the total and
+shows with the code ZURT uses, for example `XYZ 1`. This does not change the
+state. Rows of the CSV that the
+agent could not read put the service on WARN. When the agent reports an error or the
 export is switched off, the service shows that message instead of the counts.
 
 A domain that no longer appears in the data drops out of the details, and its

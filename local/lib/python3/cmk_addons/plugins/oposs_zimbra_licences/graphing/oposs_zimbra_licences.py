@@ -16,30 +16,36 @@ from cmk.graphing.v1.metrics import (
     TimeNotation,
     Unit,
 )
-from cmk.graphing.v1.perfometers import Closed, FocusRange, Open, Perfometer
+from cmk.graphing.v1.perfometers import Closed, FocusRange, Perfometer
 from cmk_addons.plugins.oposs_zimbra_licences.lib.domain_metrics import (
     METRIC_PREFIX,
     domain_metric,
     domain_prefix,
     load_domains,
 )
+from cmk_addons.plugins.oposs_zimbra_licences.lib.zimbra_licences import (
+    CLASS_TITLES,
+    EWS_TITLE,
+)
 
 # Counts are plain integers without a unit symbol.
 _COUNT = Unit(DecimalNotation(""), StrictPrecision(0))
 
 _CLASSES = {
-    "be": (Title("Business Email Edition"), Color.BLUE),
-    "pe": (Title("Professional Edition"), Color.GREEN),
-    "se": (Title("Standard Edition"), Color.ORANGE),
-    "other": (Title("Other licence classes"), Color.PURPLE),
+    "be": (Title(CLASS_TITLES["be"]), Color.BLUE),
+    "bep": (Title(CLASS_TITLES["bep"]), Color.CYAN),
+    "pe": (Title(CLASS_TITLES["pe"]), Color.GREEN),
+    "se": (Title(CLASS_TITLES["se"]), Color.ORANGE),
 }
+# Accounts with EWS are in a class already: a line, not a layer of the stack.
+_COUNTS = {**_CLASSES, "ews": (Title(EWS_TITLE), Color.YELLOW)}
 
 
 def _define(prefix, definition):
     globals()[prefix + definition.name] = definition
 
 
-for _key, (_title, _color) in _CLASSES.items():
+for _key, (_title, _color) in _COUNTS.items():
     _define("metric_", Metric(
         name=METRIC_PREFIX + _key, title=_title, unit=_COUNT, color=_color))
 
@@ -55,24 +61,26 @@ graph_oposs_zimbra_licences_classes = Graph(
     name=METRIC_PREFIX + "classes",
     title=Title("Zimbra accounts per licence class"),
     compound_lines=[METRIC_PREFIX + key for key in _CLASSES],
-    simple_lines=[METRIC_PREFIX + "total"],
-    # "other" is only reported when such accounts exist.
-    optional=[METRIC_PREFIX + "other"],
+    simple_lines=[METRIC_PREFIX + "total", METRIC_PREFIX + "ews"],
+    # Only reported when ZURT has the column.
+    optional=[METRIC_PREFIX + "ews"],
 )
 
 for _domain in load_domains():
-    for _key, (_title, _color) in _CLASSES.items():
+    for _key, (_title, _color) in _COUNTS.items():
         _define("metric_", Metric(
             name=domain_metric(_domain, _key), title=_title, unit=_COUNT, color=_color))
     _define("graph_", Graph(
         name=domain_prefix(_domain),
-        title=Title("Zimbra licences %s") % _domain,
+        title=Title("%s") % _domain,
         compound_lines=[domain_metric(_domain, key) for key in _CLASSES],
-        optional=[domain_metric(_domain, "other")],
+        simple_lines=[domain_metric(_domain, "ews")],
+        optional=[domain_metric(_domain, "ews")],
     ))
 
 perfometer_oposs_zimbra_licences_total_perfometer = Perfometer(
     name=METRIC_PREFIX + "total_perfometer",
-    focus_range=FocusRange(Closed(0), Open(100)),
-    segments=[METRIC_PREFIX + "total"],
+    # The whole bar is the total, divided into the licence classes.
+    focus_range=FocusRange(Closed(0), Closed(METRIC_PREFIX + "total")),
+    segments=[METRIC_PREFIX + key for key in _CLASSES],
 )
