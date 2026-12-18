@@ -21,7 +21,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 # Create release PR writes the released version here (version_files in
 # .github/repo-infra.json)
-__version__ = "0.3.0"
+__version__ = "0.3.1"
 
 SECTION_HEADER = "<<<oposs_zimbra_licences:sep(0)>>>"
 FORMAT_VERSION = 1
