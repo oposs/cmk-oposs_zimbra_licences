@@ -145,7 +145,3 @@ def feature_counts(section: Section, accounts: Iterable[Account]) -> dict[str, i
 
 def domains(section: Section) -> list[str]:
     return sorted({a.domain for a in section.accounts})
-
-
-def coses(section: Section) -> list[str]:
-    return sorted({a.cos for a in section.accounts})

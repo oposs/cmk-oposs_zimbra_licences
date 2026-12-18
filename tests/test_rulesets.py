@@ -31,7 +31,6 @@ from cmk_addons.plugins.oposs_zimbra_licences.rulesets import (
 CHECKS = {
     "summary": plugin.check_plugin_oposs_zimbra_licences_summary,
     "domain": plugin.check_plugin_oposs_zimbra_licences_domain,
-    "cos": plugin.check_plugin_oposs_zimbra_licences_cos,
 }
 
 
@@ -49,7 +48,6 @@ def test_ruleset_names_match_check_plugins():
         "oposs_zimbra_licences_discovery",
         "oposs_zimbra_licences_summary",
         "oposs_zimbra_licences_domain",
-        "oposs_zimbra_licences_cos",
     }
     for check in CHECKS.values():
         assert isinstance(specs[check.check_ruleset_name], CheckParameters)
@@ -57,10 +55,9 @@ def test_ruleset_names_match_check_plugins():
     assert isinstance(discovery, DiscoveryParameters)
     assert discovery.topic is Topic.APPLICATIONS
     assert isinstance(specs["oposs_zimbra_licences_summary"].condition, HostCondition)
-    for key, title in (("domain", "Domain"), ("cos", "COS")):
-        condition = specs["oposs_zimbra_licences_" + key].condition
-        assert isinstance(condition, HostAndItemCondition)
-        assert condition.item_title.localize(lambda s: s) == title
+    condition = specs["oposs_zimbra_licences_domain"].condition
+    assert isinstance(condition, HostAndItemCondition)
+    assert condition.item_title.localize(lambda s: s) == "Domain"
 
 
 def test_ruleset_keys_cover_check_defaults():
@@ -80,7 +77,6 @@ def test_feature_choices_cover_short_names():
     assert isinstance(form, MultipleChoice)
     assert [e.name for e in form.elements] == list(FEATURE_SHORT_NAMES.values())
     assert "features" in rule_specs()["oposs_zimbra_licences_domain"].parameter_form().elements
-    assert "features" not in rule_specs()["oposs_zimbra_licences_cos"].parameter_form().elements
 
 
 def test_defaults_validate_against_forms():
@@ -105,13 +101,17 @@ def test_defaults_validate_against_forms():
 
 def test_discovery_forms_match_defaults():
     elements = rule_specs()["oposs_zimbra_licences_discovery"].parameter_form().elements
-    for key in ("domains", "cos"):
-        form = elements[key].parameter_form
-        assert isinstance(form, BooleanChoice)
-        assert form.prefill.value is plugin.DISCOVERY_DEFAULTS[key]
-    for key in ("domain_include", "domain_exclude", "cos_include", "cos_exclude"):
+    switch = elements["domains"].parameter_form
+    assert isinstance(switch, BooleanChoice)
+    assert switch.prefill.value is plugin.DISCOVERY_DEFAULTS["domains"]
+    for key in ("domain_include", "domain_exclude"):
         form = elements[key].parameter_form
         assert isinstance(form, List)
         assert isinstance(form.element_template, RegularExpression)
         assert plugin.DISCOVERY_DEFAULTS[key] == []
 
+
+
+def test_discovery_form_accepts_rules_saved_by_0_1_0():
+    form = rule_specs()["oposs_zimbra_licences_discovery"].parameter_form()
+    assert set(form.ignored_elements) == {"cos", "cos_include", "cos_exclude"}

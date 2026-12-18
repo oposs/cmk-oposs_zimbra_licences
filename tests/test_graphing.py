@@ -7,9 +7,6 @@ import pytest
 from cmk.agent_based.v2 import Metric
 from cmk.graphing.v1 import graphs, metrics, perfometers
 from cmk_addons.plugins.oposs_zimbra_licences.agent_based.oposs_zimbra_licences import (
-    check_plugin_oposs_zimbra_licences_cos as cos_plugin,
-)
-from cmk_addons.plugins.oposs_zimbra_licences.agent_based.oposs_zimbra_licences import (
     check_plugin_oposs_zimbra_licences_domain as dom_plugin,
 )
 from cmk_addons.plugins.oposs_zimbra_licences.agent_based.oposs_zimbra_licences import (
@@ -42,7 +39,7 @@ def defined(prefix, kind):
 
 
 def yielded_metric_names():
-    """Every metric the three checks yield, features switched on."""
+    """Every metric both checks yield, features switched on."""
     features = sorted(FEATURE_SHORT_NAMES)
     rows = [["a.example", "BE", "c1", "1"], ["a.example", "PE", "c1", "1"],
             ["a.example", "SE", "c1", "1"], ["a.example", "XX", "c1", "1"]]
@@ -54,7 +51,7 @@ def yielded_metric_names():
     sec = parse_section([[json.dumps(data)]])
     shorts = sorted(set(FEATURE_SHORT_NAMES.values()))
     names = set()
-    for plugin, item in ((sum_plugin, None), (dom_plugin, "a.example"), (cos_plugin, "c1")):
+    for plugin, item in ((sum_plugin, None), (dom_plugin, "a.example")):
         params = dict(plugin.check_default_parameters)
         params["features"] = shorts
         kwargs = {} if item is None else {"item": item}

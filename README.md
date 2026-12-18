@@ -3,24 +3,23 @@
 [![CI](https://github.com/oposs/cmk-oposs_zimbra_licences/actions/workflows/ci.yml/badge.svg)](https://github.com/oposs/cmk-oposs_zimbra_licences/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/oposs/cmk-oposs_zimbra_licences)](https://github.com/oposs/cmk-oposs_zimbra_licences/releases/latest)
 
-Counts Zimbra licences per domain, per licence class (BE, PE, SE), per COS
-and in total. An agent plugin on the Zimbra host reads the newest account
+Counts Zimbra licences per domain, per licence class (BE, PE, SE) and in
+total. An agent plugin on the Zimbra host reads the newest account
 report of ZURT (Zimbra Usage Reporting Tool) and passes the rows to Checkmk
 without the e-mail addresses. Checkmk does the counting. The plugin needs
 only the Python 3 standard library.
 
 ## Features
 
-- `Zimbra Licences Summary`: totals per class, feature counts, ZURT version,
-  CSV file name, data age.
+- `Zimbra Licenses`: totals per class with a stacked graph, feature counts,
+  ZURT version, CSV file name, data age.
 - `Zimbra Licences <domain>`: accounts per class and total for each domain,
   with a stacked graph. Optional feature counts.
-- `Zimbra COS <cos>`: the same for each class of service.
 - WARN at 26 hours and CRIT at 48 hours of data age, CRIT when ZURT's CSV
-  export is switched off, CRIT for a domain or COS that left the data.
+  export is switched off, CRIT for a domain that left the data.
 - No count metrics while the data is older than the CRIT level, so the
   graphs show a gap instead of old numbers.
-- Rules for discovery (which domains and COS get a service), for levels and
+- Rules for discovery (which domains get a service), for levels and
   for the features to count.
 - Agent bakery rule that deploys the plugin.
 
@@ -70,7 +69,7 @@ systemctl restart zurt
 ```
 
 ZURT upgrades itself weekly (`/etc/cron.d/zurt`) and the upgrade can reset
-the file to `false`. The summary service then goes CRIT with
+the file to `false`. Every service then goes CRIT with
 `ZURT CSV export is switched off (account.level.data=false in zurt.properties)`.
 
 ## Configuration
@@ -103,8 +102,8 @@ The script is in the MKP under `agents/plugins/oposs_zimbra_licences`.
 
 The Perl local check `zimbralicreport`
 (`/usr/lib/check_mk_agent/local/3600/zimbralicreport`) produces the service
-names `Zimbra Licences Summary` and `Zimbra Licences <domain>`, which collide
-with the services of this plugin. Remove it before the new services are
+names `Zimbra Licences <domain>`, which collide with the services of this
+plugin. Remove it before the new services are
 discovered:
 
 ```sh
@@ -114,15 +113,24 @@ rm /usr/lib/check_mk_agent/local/3600/zimbralicreport
 Then run a service discovery on the host. The metric history of the old
 check is not carried over.
 
+### Upgrade from 0.1.0
+
+Version 0.1.0 also had a service per COS and named the total
+`Zimbra Licences Summary`. Delete the rules under
+**Zimbra Licences per COS** before the upgrade. After it, run a service
+discovery on the host: it removes the `Zimbra COS <cos>` services and
+replaces `Zimbra Licences Summary` by `Zimbra Licenses`, which starts a new
+metric history.
+
 ### Service discovery
 
-The summary service is discovered when the agent sends its section. The rule
+The service `Zimbra Licenses` is discovered when the agent sends its section. The rule
 **Zimbra Licences discovery** (**Setup > Services > Discovery rules**)
-turns the domain and the COS services on or off and limits them with
+turns the domain services on or off and limits them with
 regular expressions to include and to exclude.
 
 Accounts of a class other than BE, PE and SE show as `other N` and put the
-domain and summary services on WARN, because they cannot be billed. Rows of
+domain service and `Zimbra Licenses` on WARN, because they cannot be billed. Rows of
 the CSV that the agent could not read put every service on WARN. Feature
 columns that ZURT adds later are not counted until the plugin knows them.
 
@@ -130,16 +138,14 @@ columns that ZURT adds later are not counted until the plugin knows them.
 
 Under **Setup > Services > Service monitoring rules**:
 
-- **Zimbra Licences Summary**: data age levels (default WARN 26 hours, CRIT
+- **Zimbra Licenses**: data age levels (default WARN 26 hours, CRIT
   48 hours), upper levels per class and total, features to count (default:
   all).
 - **Zimbra Licences per domain**: the same, features default to none.
-- **Zimbra Licences per COS**: data age levels and upper levels per class and
-  total.
 
 ## Service output
 
-Domain and COS services show `BE 12, PE 3, SE 0, total 15 (data from
+The services show `BE 12, PE 3, SE 0, total 15 (data from
 2026-12-17 23:30)`. The time is the modification time of the CSV in the
 local time of the site.
 
@@ -148,9 +154,8 @@ The metrics (`oposs_zimbra_licences_be`, `_pe`, `_se`, `_other`, `_total`,
 `_data_age` and `_feature_<name>`) serve trends. The graph
 **Zimbra accounts per licence class** stacks BE, PE, SE and other.
 
-A domain or COS that no longer appears in the data goes CRIT with
-`domain not found in ZURT data` or `COS not found in ZURT data`. Remove the
-service by hand. When the agent reports an error or the export is switched
+A domain that no longer appears in the data goes CRIT with
+`domain not found in ZURT data`. Remove the service by hand. When the agent reports an error or the export is switched
 off, every service shows that message instead.
 
 Keep the automatic removal of vanished services in periodic service

@@ -3,6 +3,12 @@ import time
 
 import pytest
 from cmk.agent_based.v2 import Metric, Result, State
+from cmk_addons.plugins.oposs_zimbra_licences.agent_based import (
+    oposs_zimbra_licences as agent_based,
+)
+from cmk_addons.plugins.oposs_zimbra_licences.agent_based.oposs_zimbra_licences import (
+    check_plugin_oposs_zimbra_licences_domain as dom_plugin,
+)
 from cmk_addons.plugins.oposs_zimbra_licences.agent_based.oposs_zimbra_licences import (
     check_plugin_oposs_zimbra_licences_summary as plugin,
 )
@@ -148,3 +154,12 @@ def test_summary_features_selected_only():
     assert names == ["oposs_zimbra_licences_feature_ews"]
     assert metrics(items)["oposs_zimbra_licences_feature_ews"] == 2
     assert not [n for n in metrics(run(section(), features=[])) if "feature_" in n]
+
+
+def test_service_names():
+    assert plugin.service_name == "Zimbra Licenses"
+    assert dom_plugin.service_name == "Zimbra Licences %s"
+
+
+def test_no_cos_service():
+    assert not [name for name in vars(agent_based) if name.endswith("_cos")]
