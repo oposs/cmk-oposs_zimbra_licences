@@ -9,9 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### New
 
-- Checkmk plugin for Zimbra licence counts from ZURT: services per domain, per COS and a summary, with stacked graphs per licence class,
-  data age levels, rules and an agent bakery rule. The agent never sends e-mail addresses.
-
 ### Changed
 
 ### Fixed
+
+## 0.1.0 - 2026-12-18
+
+### New
+
+- Checkmk plugin for Zimbra licence counts from ZURT: services per domain, per COS and a summary, with stacked graphs per licence class,
+  data age levels, rules and an agent bakery rule. The agent never sends e-mail addresses.
