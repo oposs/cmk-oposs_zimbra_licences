@@ -1,0 +1,194 @@
+#!/usr/bin/env python3
+# Checkmk agent plugin: Zimbra licence counts from the ZURT account report.
+#
+# Reads the newest ZURT (Zimbra Usage Reporting Tool) account CSV
+# (mailboxes-*.csv) and prints its rows as one JSON line. E-mail addresses are
+# dropped here and never leave the host. Uses the Python standard library only
+# and runs on Python 3.8 or later.
+#
+# Configuration: $MK_CONFDIR/oposs_zimbra_licences.json (default /etc/check_mk),
+# keys data_dir and zurt_conf_dir. A missing file means defaults.
+#
+# Part of https://github.com/oposs/cmk-oposs_zimbra_licences
+
+import csv
+import glob
+import json
+import os
+import sys
+import time
+from typing import Any, Dict, List, Optional, Tuple
+
+# Create release PR writes the released version here (version_files in
+# .github/repo-infra.json)
+__version__ = "0.0.0"
+
+SECTION_HEADER = "<<<oposs_zimbra_licences:sep(0)>>>"
+FORMAT_VERSION = 1
+SETTLE_SECONDS = 120
+
+DEFAULTS = {
+    "data_dir": "/opt/zurt/data",
+    "zurt_conf_dir": "/opt/zurt/conf",
+}  # type: Dict[str, Any]
+
+# Columns that are not feature flags. Everything else in the header is one.
+COL_EMAIL = "email"
+COL_DOMAIN = "domain"
+COL_CLASS = "cos"  # holds the licence class (BE, PE, SE)
+COL_COS = "CustomerCOS"  # holds the Zimbra COS name
+NON_FEATURE_COLUMNS = (COL_EMAIL, COL_DOMAIN, COL_CLASS, COL_COS)
+
+
+def load_config(path):
+    # type: (str) -> Dict[str, Any]
+    config = dict(DEFAULTS)
+    try:
+        with open(path, encoding="utf-8") as handle:
+            loaded = json.load(handle)
+    except (OSError, ValueError):
+        return config
+    if isinstance(loaded, dict):
+        config.update(loaded)
+    return config
+
+
+def newest_csv(data_dir, now=None):
+    # type: (str, Optional[float]) -> Optional[str]
+    """Return the newest CSV that has not been modified for SETTLE_SECONDS.
+
+    ZURT writes the file in place, so a file touched a moment ago may be
+    incomplete. Use the next newest one then; with no other file, use it anyway.
+    """
+    if now is None:
+        now = time.time()
+    found = []  # type: List[Tuple[float, str]]
+    for path in glob.glob(os.path.join(glob.escape(data_dir), "mailboxes-*.csv")):
+        try:
+            found.append((os.stat(path).st_mtime, path))
+        except OSError:
+            continue
+    settled = [entry for entry in found if now - entry[0] >= SETTLE_SECONDS]
+    candidates = settled or found
+    return max(candidates)[1] if candidates else None
+
+
+def _read_first_line(path):
+    # type: (str) -> Optional[str]
+    try:
+        with open(path, encoding="utf-8") as handle:
+            return handle.readline().strip() or None
+    except (OSError, ValueError):
+        return None
+
+
+def read_zurt_conf(conf_dir):
+    # type: (str) -> Tuple[Optional[bool], Optional[str]]
+    level = None  # type: Optional[bool]
+    try:
+        with open(os.path.join(conf_dir, "zurt.properties"), encoding="utf-8") as handle:
+            for line in handle:
+                key, sep, value = line.partition("=")
+                if sep and key.strip() == "account.level.data":
+                    level = value.strip().lower() == "true"
+    except (OSError, ValueError):
+        pass
+    return level, _read_first_line(os.path.join(conf_dir, ".version"))
+
+
+def _flag(value):
+    # type: (str) -> str
+    value = value.strip().lower()
+    if value == "true":
+        return "1"
+    if value == "false":
+        return "0"
+    return "?"
+
+
+def parse_csv(path):
+    # type: (str) -> Tuple[List[str], List[List[str]], int]
+    """Return feature names, rows [domain, class, cos, flags] and skipped rows.
+
+    Raises OSError, ValueError or csv.Error if the file cannot be read or has no usable header.
+    """
+    with open(path, encoding="utf-8-sig", newline="") as handle:
+        reader = csv.reader(handle)
+        header = next(reader, None)
+        if header is None:
+            raise ValueError("file is empty")
+        names = [name.strip() for name in header]
+        for required in (COL_DOMAIN, COL_CLASS, COL_COS):
+            if required not in names:
+                raise ValueError("column {} missing in header".format(required))
+        i_domain = names.index(COL_DOMAIN)
+        i_class = names.index(COL_CLASS)
+        i_cos = names.index(COL_COS)
+        feature_idx = [i for i, name in enumerate(names) if name not in NON_FEATURE_COLUMNS]
+        features = [names[i] for i in feature_idx]
+        rows = []  # type: List[List[str]]
+        skipped = 0
+        for record in reader:
+            if not record:
+                continue
+            if len(record) < len(names):
+                skipped += 1
+                continue
+            rows.append([
+                record[i_domain].strip(),
+                record[i_class].strip(),
+                record[i_cos].strip(),
+                "".join(_flag(record[i]) for i in feature_idx),
+            ])
+    return features, rows, skipped
+
+
+def build_section(config, now):
+    # type: (Dict[str, Any], float) -> Dict[str, Any]
+    section = {
+        "format": FORMAT_VERSION, "file": None, "file_mtime": None, "now": now,
+        "account_level_data": None, "zurt_version": None,
+        "features": [], "rows": [], "skipped_rows": 0, "error": None,
+    }  # type: Dict[str, Any]
+    data_dir = config["data_dir"]
+    level, version = read_zurt_conf(config["zurt_conf_dir"])
+    section["account_level_data"] = level
+    section["zurt_version"] = version
+    if not os.path.isdir(data_dir):
+        section["error"] = "data directory {} not found".format(data_dir)
+        return section
+    path = newest_csv(data_dir, now)
+    if path is None:
+        section["error"] = "no mailboxes-*.csv in {}".format(data_dir)
+        return section
+    try:
+        mtime = os.stat(path).st_mtime
+        features, rows, skipped = parse_csv(path)
+    except (OSError, ValueError, csv.Error) as exc:
+        reason = getattr(exc, "strerror", None) or str(exc)
+        section["error"] = "cannot read {}: {}".format(path, reason)
+        return section
+    section.update(
+        file=path, file_mtime=mtime, features=features, rows=rows, skipped_rows=skipped)
+    return section
+
+
+def main():
+    # type: () -> int
+    path = os.path.join(
+        os.environ.get("MK_CONFDIR", "/etc/check_mk"), "oposs_zimbra_licences.json")
+    try:
+        section = build_section(load_config(path), time.time())
+    except Exception as exc:  # noqa: BLE001 - never let a traceback reach the agent
+        section = {
+            "format": FORMAT_VERSION, "file": None, "file_mtime": None, "now": time.time(),
+            "account_level_data": None, "zurt_version": None, "features": [], "rows": [],
+            "skipped_rows": 0, "error": "internal error: {}".format(type(exc).__name__),
+        }
+    sys.stdout.write(SECTION_HEADER + "\n")
+    sys.stdout.write(json.dumps(section, sort_keys=True) + "\n")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
