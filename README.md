@@ -3,11 +3,14 @@
 [![CI](https://github.com/oposs/cmk-oposs_zimbra_licences/actions/workflows/ci.yml/badge.svg)](https://github.com/oposs/cmk-oposs_zimbra_licences/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/oposs/cmk-oposs_zimbra_licences)](https://github.com/oposs/cmk-oposs_zimbra_licences/releases/latest)
 
-Counts Zimbra licences per domain, per licence class (BE, PE, SE) and in
-total. An agent plugin on the Zimbra host reads the newest account
+Counts the licences of a Zimbra installation by licence class (BE, PE, SE) and
+shows them in one Checkmk service, with a stacked graph for the total and one
+for each domain. An agent plugin on the Zimbra host reads the newest account
 report of ZURT (Zimbra Usage Reporting Tool) and passes the rows to Checkmk
-without the e-mail addresses. Checkmk does the counting. The plugin needs
-only the Python 3 standard library.
+without the e-mail addresses. Checkmk does the counting. The plugin needs only
+the Python 3 standard library.
+
+![Stacked graphs of the service Zimbra Licenses: the total and two domains](docs/images/zimbra-licenses.png)
 
 ## Features
 
