@@ -28,9 +28,9 @@ from cmk_addons.plugins.oposs_zimbra_licences.lib.domain_metrics import (
 _COUNT = Unit(DecimalNotation(""), StrictPrecision(0))
 
 _CLASSES = {
-    "be": (Title("BE licences"), Color.BLUE),
-    "pe": (Title("PE licences"), Color.GREEN),
-    "se": (Title("SE licences"), Color.ORANGE),
+    "be": (Title("Business Email Edition"), Color.BLUE),
+    "pe": (Title("Professional Edition"), Color.GREEN),
+    "se": (Title("Standard Edition"), Color.ORANGE),
     "other": (Title("Other licence classes"), Color.PURPLE),
 }
 
