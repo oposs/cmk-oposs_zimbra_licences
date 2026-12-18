@@ -2,11 +2,11 @@ import json
 import time
 
 import pytest
-
 from cmk.agent_based.v2 import Metric, Result, State
-
 from cmk_addons.plugins.oposs_zimbra_licences.agent_based.oposs_zimbra_licences import (
     check_plugin_oposs_zimbra_licences_summary as plugin,
+)
+from cmk_addons.plugins.oposs_zimbra_licences.agent_based.oposs_zimbra_licences import (
     discover_oposs_zimbra_licences_summary,
 )
 from cmk_addons.plugins.oposs_zimbra_licences.lib.zimbra_licences import parse_section

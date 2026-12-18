@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Rulesets of the Zimbra licence checks: discovery and check parameters."""
 
 from typing import Any

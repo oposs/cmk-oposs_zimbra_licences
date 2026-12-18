@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Parse the ZURT section of the oposs_zimbra_licences agent plugin and aggregate it.
 
 Pure library: no Checkmk imports, so the check plugins and the tests can share it.
@@ -9,8 +8,8 @@ from __future__ import annotations
 import json
 import re
 from collections import Counter
+from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import Iterable, Optional, Tuple
 
 CLASSES = ("be", "pe", "se")
 
@@ -49,24 +48,24 @@ class Account:
 
 @dataclass(frozen=True)
 class Section:
-    file: Optional[str]
-    file_mtime: Optional[float]
+    file: str | None
+    file_mtime: float | None
     now: float
-    account_level_data: Optional[bool]
-    zurt_version: Optional[str]
-    features: Tuple[str, ...]
-    accounts: Tuple[Account, ...]
+    account_level_data: bool | None
+    zurt_version: str | None
+    features: tuple[str, ...]
+    accounts: tuple[Account, ...]
     skipped_rows: int
-    error: Optional[str]
+    error: str | None
 
 
-def _opt_number(value) -> Optional[float]:
+def _opt_number(value) -> float | None:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
     return float(value)
 
 
-def parse_section(string_table: list[list[str]]) -> Optional[Section]:
+def parse_section(string_table: list[list[str]]) -> Section | None:
     """Return the section, or None for an empty table, bad JSON or an unknown format."""
     if not string_table or not string_table[0]:
         return None
@@ -126,12 +125,9 @@ def feature_short_name(column: str) -> str:
     if known is not None:
         return known
     name = column
-    if name.startswith("zimbra"):
-        name = name[len("zimbra"):]
-    if name.startswith("Feature"):
-        name = name[len("Feature"):]
-    if name.endswith("Enabled"):
-        name = name[: -len("Enabled")]
+    name = name.removeprefix("zimbra")
+    name = name.removeprefix("Feature")
+    name = name.removesuffix("Enabled")
     name = re.sub(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])", "_", name)
     return name.lower()
 

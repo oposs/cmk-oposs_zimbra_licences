@@ -4,12 +4,11 @@ import json
 from pathlib import Path
 
 import pytest
+from agent_plugin import load_agent
 from cmk.base.cee.plugins.bakery import oposs_zimbra_licences as bakery
 from cmk.rulesets.v1.form_specs import BooleanChoice, String, TimeSpan, validators
 from cmk.rulesets.v1.rule_specs import AgentConfig, Topic
 from cmk_addons.plugins.oposs_zimbra_licences.rulesets import bakery as bakery_rules
-
-from agent_plugin import load_agent
 
 
 def bake(conf):

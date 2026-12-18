@@ -4,7 +4,6 @@ import os
 import types
 
 import pytest
-
 from agent_plugin import AGENT_PATH, load_agent
 
 agent = load_agent()
@@ -80,7 +79,7 @@ def test_parse_csv_skips_short_rows(zurt):
         _row("one@alpha.example", "alpha.example", "BE", "alpha-forward"),
         "a@b.example,b.example,BE,default,true",
     ]), encoding="utf-8")
-    features, rows, skipped = agent.parse_csv(zurt.csv)
+    _features, rows, skipped = agent.parse_csv(zurt.csv)
     assert len(rows) == 1
     assert skipped == 1
 

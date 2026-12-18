@@ -2,15 +2,17 @@ import json
 import time
 
 import pytest
-
 from cmk.agent_based.v2 import Metric, Result, Service, State
-
 from cmk_addons.plugins.oposs_zimbra_licences.agent_based.oposs_zimbra_licences import (
     DISCOVERY_DEFAULTS,
-    check_plugin_oposs_zimbra_licences_cos as cos_plugin,
-    check_plugin_oposs_zimbra_licences_domain as dom_plugin,
     discover_oposs_zimbra_licences_cos,
     discover_oposs_zimbra_licences_domain,
+)
+from cmk_addons.plugins.oposs_zimbra_licences.agent_based.oposs_zimbra_licences import (
+    check_plugin_oposs_zimbra_licences_cos as cos_plugin,
+)
+from cmk_addons.plugins.oposs_zimbra_licences.agent_based.oposs_zimbra_licences import (
+    check_plugin_oposs_zimbra_licences_domain as dom_plugin,
 )
 from cmk_addons.plugins.oposs_zimbra_licences.lib.zimbra_licences import parse_section
 
