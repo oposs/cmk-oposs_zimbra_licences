@@ -11,10 +11,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+### Fixed
+
+## 0.2.0 - 2026-12-18
+
+### Changed
+
 - The service `Zimbra Licences Summary` is now `Zimbra Licenses`. Its metric history starts anew; run a service discovery after the upgrade.
 - The services per COS (`Zimbra COS <cos>`) and the rule "Zimbra Licences per COS" are gone. The domain services with their graphs stay as they are.
-
-### Fixed
 
 ## 0.1.0 - 2026-12-18
 
