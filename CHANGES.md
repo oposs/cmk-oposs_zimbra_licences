@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### New
 
+- The plugin is on the Checkmk Exchange (exchange.checkmk.com). Checkmk reviews each upload before the Exchange shows it.
+
 ### Changed
 
 ### Fixed

@@ -10,5 +10,6 @@
   ],
   "release_assets": [
     "oposs_zimbra_licences-*.mkp"
-  ]
+  ],
+  "checkmk_exchange_icon": "Applications"
 }
