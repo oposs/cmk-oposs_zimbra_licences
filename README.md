@@ -14,6 +14,12 @@ An agent plugin on the Zimbra host reads the newest account report of ZURT
 addresses. Checkmk does the counting. The plugin needs only the Python 3
 standard library.
 
+The service in the list, with a bar that is divided into the licence classes:
+
+![The service Zimbra Licenses in the service list](docs/images/zimbra-licenses-service.png)
+
+Its graphs, here the total and two domains:
+
 ![Stacked graphs of the service Zimbra Licenses: the total and two domains](docs/images/zimbra-licenses.png)
 
 ## Features
